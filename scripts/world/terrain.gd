@@ -184,7 +184,7 @@ func _build_water() -> void:
 
 
 ## The hero's wrecked ship: a sleek black fighter, nose dug into the meadow,
-## one wing torn off, engines still sparking, and a scorched furrow behind it.
+## one wing torn off, engines still sparking, and debris along the crash path.
 func _build_crash_site() -> void:
 	var ship := StaticBody3D.new()
 	ship.name = "CrashedShip"
@@ -245,7 +245,11 @@ func _build_crash_site() -> void:
 	# Torn hull and scorch marks
 	var hole := Toon.shape(ship, "sphere", Vector3(1.4, 1.0, 0), Color(0.01, 0.01, 0.01), Vector3(2.0, 1.4, -1.15), 0.0)
 	hole.scale = Vector3(1.0, 1.0, 0.35)
-	Toon.apply_surface(ship, "metal_plate", 0.85, 0.4, 0.4)
+	# Smooth, glossy black hull
+	Toon.set_param(ship, "metallic", 0.75)
+	Toon.set_param(ship, "roughness", 0.28)
+	Toon.set_param(ship, "specular_amount", 0.8)
+	cmat.set_shader_parameter("roughness", 0.05)
 	# Glowing parts keep their glow, set after the texture pass:
 	for m in thrusters:
 		m.set_shader_parameter("glow_color", glow_cyan * 1.5)
@@ -257,9 +261,10 @@ func _build_crash_site() -> void:
 				randf_range(0.2, 1.6), randf_range(0.05, 0.6))
 
 	# The torn-off wing, lying nearby
-	var broken := Toon.shape(self, "box", Vector3(3.4, 0.14, 3.2), black, ground_point(-1.0, 8.0, 0.5), 0.0)
+	var broken := Toon.shape(self, "box", Vector3(2.6, 0.1, 2.2), black, ground_point(-4.0, 11.0, 0.35), 0.0)
 	broken.rotation = Vector3(0.35, 1.1, 0.25)
-	broken.material_override = Toon.textured(black, "metal_plate", 0.85, 0.4, 0.4)
+	(broken.material_override as ShaderMaterial).set_shader_parameter("metallic", 0.75)
+	(broken.material_override as ShaderMaterial).set_shader_parameter("roughness", 0.3)
 
 	# Sparks spitting from the damaged engine
 	var sparks := CPUParticles3D.new()
@@ -311,9 +316,8 @@ func _build_crash_site() -> void:
 	smoke_mat.vertex_color_use_as_albedo = true
 	smoke.material_override = smoke_mat
 	var fade := Gradient.new()
-	fade.set_color(0, Color(1, 1, 1, 0.0))
-	fade.add_point(0.15, Color(1, 1, 1, 1.0))
-	fade.set_color(1, Color(1, 1, 1, 0.0))
+	fade.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
 	smoke.color_ramp = fade
 	smoke.amount = 40
 	smoke.direction = Vector3.UP
@@ -324,6 +328,7 @@ func _build_crash_site() -> void:
 	smoke.scale_amount_min = 0.8
 	smoke.scale_amount_max = 1.8
 	var curve := Curve.new()
+	curve.max_value = 2.0
 	curve.add_point(Vector2(0, 0.3))
 	curve.add_point(Vector2(1, 1.6))
 	smoke.scale_amount_curve = curve
@@ -344,29 +349,15 @@ func _build_crash_site() -> void:
 	wcs.rotation = wing_r.rotation
 	ship.add_child(wcs)
 
-	# Scorched furrow and black debris along the crash path
+	# Black debris scattered along the crash path
 	var trail_dir := Vector3(cos(-0.5), 0, sin(-0.5)) # back along the ship's +X axis
-	var furrow_mat := Toon.material(Color(0.04, 0.035, 0.03), 0.0)
-	furrow_mat.set_shader_parameter("roughness", 1.0)
-	for k in 22:
-		var d := 8.0 + k * 1.6
-		var p := base + trail_dir * d
-		var scar := MeshInstance3D.new()
-		var sph := SphereMesh.new()
-		sph.radius = 1.0
-		sph.height = 2.0
-		scar.mesh = sph
-		scar.material_override = furrow_mat
-		add_child(scar)
-		scar.global_position = ground_point(p.x, p.z, -0.25)
-		var w := lerpf(1.6, 0.7, k / 22.0)
-		scar.scale = Vector3(1.8, 0.3, w)
-		scar.rotation.y = 0.5
-		if k % 3 == 0:
-			var debris := Toon.shape(self, "box", Vector3(randf_range(0.3, 1.2), 0.08, randf_range(0.3, 0.9)),
-					black, ground_point(p.x + randf_range(-3, 3), p.z + randf_range(-3, 3), 0.1), 0.0)
-			debris.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
-			debris.material_override = Toon.textured(black, "metal_plate", 0.85, 0.45, 0.5)
+	for k in 10:
+		var p := base + trail_dir * (8.0 + k * 3.5)
+		var debris := Toon.shape(self, "box", Vector3(randf_range(0.3, 1.2), 0.08, randf_range(0.3, 0.9)),
+				black, ground_point(p.x + randf_range(-3, 3), p.z + randf_range(-3, 3), 0.05), 0.0)
+		debris.rotation = Vector3(randf_range(-0.4, 0.4), randf() * TAU, randf_range(-0.4, 0.4))
+		(debris.material_override as ShaderMaterial).set_shader_parameter("metallic", 0.75)
+		(debris.material_override as ShaderMaterial).set_shader_parameter("roughness", 0.35)
 
 
 ## Ruins of the old world: toppled pylons, broken walls, collapsed arches and

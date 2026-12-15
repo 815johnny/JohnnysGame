@@ -84,8 +84,8 @@ void fragment() {
 	rough = mix(rough, 0.85, rock_mask);
 
 	// Dying, dried-out grass in places, and burn scars from old battles.
-	float dry = smoothstep(0.4, 0.75, value_noise(uv * 0.02 + 7.0));
-	col = mix(col, col * vec3(1.25, 1.05, 0.6), dry * (1.0 - rock_mask) * (1.0 - beach) * 0.8);
+	float dry = smoothstep(0.5, 0.8, value_noise(uv * 0.02 + 7.0));
+	col = mix(col, col * vec3(1.2, 1.05, 0.65), dry * (1.0 - rock_mask) * (1.0 - beach) * 0.6);
 	float burn = smoothstep(0.72, 0.8, value_noise(uv * 0.035 + 31.0)) * (1.0 - beach);
 	col = mix(col, col * 0.22 + vec3(0.02, 0.018, 0.015), burn);
 	rough = mix(rough, 1.0, burn);

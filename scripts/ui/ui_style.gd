@@ -75,10 +75,8 @@ static func orb(color: Color, size: float, dim: bool = false) -> TextureRect:
 	tex.fill_to = Vector2(0.95, 0.5)
 	var g := Gradient.new()
 	var c := color if not dim else LOCKED
-	g.set_color(0, c.lightened(0.6))
-	g.add_point(0.35, c)
-	g.add_point(0.6, c.darkened(0.5))
-	g.set_color(1, Color(c.darkened(0.6), 0.0))
+	g.offsets = PackedFloat32Array([0.0, 0.3, 0.62, 1.0])
+	g.colors = PackedColorArray([c.lightened(0.6), c, Color(c.darkened(0.55), 0.85), Color(c.darkened(0.6), 0.0)])
 	tex.gradient = g
 	var r := TextureRect.new()
 	r.texture = tex

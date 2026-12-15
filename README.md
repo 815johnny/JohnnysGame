@@ -2,8 +2,8 @@
 
 An original open world action adventure, made with **Godot 4**.
 Simple, readable moves, deep combat, and relics you find in the world that awaken new powers.
-The look is stylized and painterly: soft golden-hour light, muted natural colors, warm haze
-and light shafts, with a slightly moody, weathered feel.
+The look is realistic: photo-scanned ground, rock and metal textures, real scanned trees and
+rocks, a photographed sky, two suns, and a dusty, abandoned, post-apocalyptic atmosphere.
 
 **The story so far:** it's the year 10333. The galaxy has fallen apart since its government
 collapsed. Our hero, the heir of an ancient clan of martial artists who wield **Ki**, crash-lands
@@ -37,6 +37,7 @@ built so real models can be swapped in later.
 | Jump | Space | A |
 | Dodge (uses stamina) | Q | B |
 | Ki blast (uses Ki) | E | RT |
+| Inventory (skills, items, stats) | I | Start |
 | Light attack (3-hit combo) | Left click | X |
 | Heavy attack | Right click | Y |
 | Lock on to an enemy | Tab | LB |
@@ -47,14 +48,23 @@ You can change any of these in Godot under **Project > Project Settings > Input 
 
 ## What's in this prototype
 
-- **An open valley to explore**: rolling hills, lakes with shore foam, forests, heaps of dumped
-  scrap, your smoking crashed ship where you start, a tall hill, and mountains around the edge.
-- **Painterly look**: soft wrapped lighting, sky-colored ambient light, ambient occlusion, warm
-  haze and light shafts, swaying grass, soft clouds, a giant ringed planet and a moon in the sky.
-  (Want a more cartoon look? Set `USE_OUTLINES` to `true` in `scripts/world/toon.gd`.)
-  On an older computer, turn off `volumetric_fog_enabled` in `scripts/main.gd` if it runs slowly.
-- **The hero**: lean and athletic, layered dark tunic, belt, leggings and boots, long black
-  middle-parted hair, and a katana. He's still built from simple shapes until a real model is made.
+- **An abandoned valley to explore**: hills, lakes, real scanned trees (living and dead), shrubs
+  and rocks, heaps of dumped scrap, toppled pylons, broken walls, collapsed arches, husks of giant
+  droids, burn scars, and your sleek black ship wrecked where you start, still sparking and smoking.
+- **Realistic look**: photo textures (Poly Haven, CC0), physically based lighting and materials,
+  a photographed sky with a giant ringed planet, a moon and **two suns** (each casts its own
+  shadow), dusty haze, light shafts and ambient occlusion.
+  On an older computer, turn off `volumetric_fog_enabled` in `scripts/main.gd` if it runs slowly,
+  or lower `tree_count` / `grass_blades` on the Terrain node.
+- **The hero**: lean and athletic, layered dark tunic, belt, leggings and boots, black hair with
+  side-swept bangs and a small ponytail, and a katana held in both hands. He's built from simple
+  shapes with real joints and is animated in code: run cycle, idle breathing, sword stances and
+  swings, rolls, jumps, gliding, hit reactions and death.
+- **Animated droids**: the six-legged Scrap Crawler scuttles with a tripod gait and snaps its
+  mandibles; the Junker Mk-II stomps, raises its crusher arm overhead and smashes down. Both
+  stagger, and collapse in a shower of sparks when destroyed.
+- **Inventory** (I key): Skills (with locked ones you haven't found yet), Items (relics and ship
+  parts, with descriptions) and Stats, in a bordered, shaded game UI. The game pauses while it's open.
 - **Basic moves**: run, sprint, jump, dodge roll (or a backstep / side hop when locked on).
 - **Combat**:
   - 3-hit light combo, a slow heavy attack that breaks through tough enemies' guard.
@@ -86,13 +96,16 @@ You can change any of these in Godot under **Project > Project Settings > Input 
 | The map (hills, lakes, trees, grass, scrap, crashed ship) | `scripts/world/terrain.gd` |
 | The visual style | `shaders/` (`toon`, `terrain_toon`, `sky`, `water`, `grass`) |
 | On-screen info | `scripts/ui/hud.gd` |
+| Inventory screen | `scripts/ui/inventory.gd` |
+| Shared UI colors and borders | `scripts/ui/ui_style.gd` |
+| Textures, sky and 3D models | `assets/` (see `CREDITS.md`) |
 
 Most numbers (speeds, damage, stamina costs, tree count, etc.) can also be changed without code:
 open a scene, click a node, and edit the values in the **Inspector** panel on the right.
 
 ### Swapping in real models later
 
-The hero and enemies are made of simple shapes built in code. To use a real model, open
+The hero and droids are made of simple shapes built in code (with joints, animated in code). To use a real model, open
 `scenes/player.tscn` (or `scenes/enemy.tscn`), add your model as a child node named **`Model`**,
 and give the hero's model a child named **`WeaponPivot`** where the weapon should be.
 The scripts will use your model instead of the placeholder.
@@ -103,5 +116,5 @@ Use `Toon.material(color)` (in `scripts/world/toon.gd`) to give a model the same
 - The first droid boss, and ship parts to collect
 - More Ki forms and upgrades, more weapons
 - Climbing and swimming
-- Real character models and animations
+- A real 3D model for the hero (and droids), with hand-made animations
 - Sound and music

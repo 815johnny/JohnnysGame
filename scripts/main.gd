@@ -44,6 +44,7 @@ func _ready() -> void:
 	add_child(player)
 	hud.connect_player(player)
 	var inventory := Inventory.new()
+	inventory.name = "Inventory"
 	inventory.player = player
 	add_child(inventory)
 
@@ -93,9 +94,9 @@ func _setup_sky_and_light() -> void:
 	env.glow_bloom = 0.03
 	# Haze over distant hills.
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.70, 0.62, 0.52) # dusty, smoky air
+	env.fog_light_color = Color(0.62, 0.56, 0.48) # dusty, smoky air
 	env.fog_sun_scatter = 0.25
-	env.fog_density = 0.006
+	env.fog_density = 0.0042
 	env.fog_aerial_perspective = 0.6
 	env.fog_sky_affect = 0.15
 	# Light shafts in the air (turn off on slow computers).
@@ -105,7 +106,7 @@ func _setup_sky_and_light() -> void:
 	env.volumetric_fog_anisotropy = 0.6
 	env.volumetric_fog_length = 80.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.85
+	env.adjustment_saturation = 0.92
 	env.adjustment_contrast = 1.05
 
 	var world_env := WorldEnvironment.new()
