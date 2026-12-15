@@ -1,10 +1,10 @@
-// Swaying grass blades. Uses the ground normal (straight up) for lighting
+// Swaying grass blades with light shining through them. Uses the ground normal (straight up) for lighting
 // so the grass blends into the terrain.
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec4 base_color : source_color = vec4(0.25, 0.37, 0.17, 1.0);
-uniform vec4 tip_color : source_color = vec4(0.50, 0.56, 0.27, 1.0);
+uniform vec4 base_color : source_color = vec4(0.16, 0.22, 0.08, 1.0);
+uniform vec4 tip_color : source_color = vec4(0.42, 0.48, 0.20, 1.0);
 uniform float sway = 0.25;
 
 void vertex() {
@@ -20,11 +20,7 @@ void fragment() {
 	// Light both sides of a blade like the ground beneath it.
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ALBEDO = mix(base_color.rgb, tip_color.rgb, UV.y);
-	ROUGHNESS = 0.9;
+	ROUGHNESS = 0.85;
+	BACKLIGHT = vec3(0.35, 0.4, 0.15) * UV.y;
 	SPECULAR = 0.0;
-}
-
-void light() {
-	float shadow = smoothstep(0.05, 0.9, ATTENUATION);
-	DIFFUSE_LIGHT += LIGHT_COLOR * shadow * smoothstep(-0.15, 0.5, dot(NORMAL, LIGHT)) / PI;
 }

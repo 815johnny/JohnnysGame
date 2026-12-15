@@ -32,8 +32,21 @@ const ABILITIES := {
 	},
 }
 
+## Text shown for each relic in the inventory.
+const ITEM_LORE := {
+	"glide": "A wing panel torn from a downed cargo hauler. Light enough to carry, strong enough to ride the wind.",
+	"ki_blade": "A clan relic etched with the first form of the blade. It teaches the hand to pour Ki into steel.",
+	"ki_burst": "A cracked sigil that still hums. It teaches Ki to break apart on impact and scatter its force.",
+}
+const SHIP_PARTS_NEEDED := 5
+
 ## Moves the hero owns right now.
 var unlocked: Dictionary = {}
+## Items in the order they were found (ability ids).
+var items: Array[String] = []
+var ship_parts := 0
+var droids_defeated := 0
+var play_time := 0.0
 
 ## Enemies multiply their delta time by this. It drops during Focus Time.
 var world_time_scale := 1.0
@@ -51,6 +64,7 @@ func unlock(id: String) -> void:
 	if unlocked.has(id):
 		return
 	unlocked[id] = true
+	items.append(id)
 	ability_unlocked.emit(id)
 
 
@@ -67,6 +81,8 @@ func start_focus() -> void:
 
 
 func _process(delta: float) -> void:
+	if not get_tree().paused:
+		play_time += delta
 	if _focus_left > 0.0:
 		_focus_left -= delta
 		if _focus_left <= 0.0:

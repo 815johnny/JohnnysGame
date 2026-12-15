@@ -68,7 +68,10 @@ const SLAM_RADIUS := 4.5
 const PERFECT_DODGE_WINDOW := 0.3
 const FOCUS_DAMAGE_BONUS := 1.5
 const LOCK_RANGE := 22.0
-const WEAPON_IDLE := Vector3(-1.1, 0.5, 0.0)
+const WEAPON_IDLE := Vector3(-1.0, 0.35, 0.0)
+const ARM_UPPER := 0.29
+const ARM_LOWER := 0.27
+const GRIP_Z := -0.4 ## how far the sword grip is from the shoulder pivot
 
 var state: State = State.MOVE
 var health := 100.0
@@ -103,6 +106,8 @@ var _shake := 0.0
 var _last_safe := Vector3.ZERO
 var _weapon_tween: Tween
 var _blade: MeshInstance3D
+var _joints := {} ## placeholder body joints, by name
+var _run_phase := 0.0
 
 
 func _ready() -> void:
@@ -186,6 +191,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_animate_body(delta)
 	_update_camera(delta)
 	_update_lock(delta)
 
@@ -708,11 +714,11 @@ func _update_camera(delta: float) -> void:
 # ---------------------------------------------------------------- visuals
 
 func _animate_run(delta: float, speed: float) -> void:
-	# Bob and lean a little while running: a stand-in until real animations exist.
-	var t := Time.get_ticks_msec() * 0.001
-	var amount := clampf(speed / sprint_speed, 0.0, 1.0)
-	_rig.position.y = absf(sin(t * 12.0)) * 0.12 * amount
-	_rig.rotation.x = lerpf(_rig.rotation.x, -0.15 * amount, 10.0 * delta)
+	# The body itself is animated in _animate_body(); this just settles the roll pivot.
+	_rig.rotation.x = lerpf(_rig.rotation.x, 0.0, 10.0 * delta)
+	if _joints.is_empty():
+		var t := Time.get_ticks_msec() * 0.001
+		_rig.position.y = absf(sin(t * 12.0)) * 0.12 * clampf(speed / sprint_speed, 0.0, 1.0)
 
 
 func _reset_weapon() -> void:
@@ -723,84 +729,271 @@ func _reset_weapon() -> void:
 
 
 func _build_placeholder_model() -> void:
-	# Placeholder hero with realistic proportions: lean and athletic, layered
-	# dark tunic, belt, leggings and boots, long black middle-parted hair, katana.
+	# Placeholder hero with joints (hips, knees, spine, head, shoulders, elbows)
+	# so he can be animated in code. Lean and athletic, layered dark tunic,
+	# belt, leggings and boots, black hair with side-swept bangs and a small
+	# ponytail, and a katana held in both hands.
 	_model = Node3D.new()
 	_model.name = "Model"
 	add_child(_model)
-	# The rig pivots around the hero's middle so rolls look right.
 	var pivot := Node3D.new()
 	pivot.name = "RollPivot"
 	pivot.position.y = 0.95
 	_model.add_child(pivot)
 	_rig = pivot
-	var g := -0.95 # add to a height above the ground to get the rig position
 
-	var tunic := Color(0.20, 0.23, 0.27)
-	var mantle := Color(0.12, 0.12, 0.15)
-	var legs := Color(0.28, 0.26, 0.24)
-	var leather := Color(0.30, 0.21, 0.14)
-	var skin := Color(0.86, 0.70, 0.60)
-	var hair := Color(0.04, 0.04, 0.05)
+	var tunic := Color(0.19, 0.22, 0.25)
+	var mantle := Color(0.10, 0.10, 0.12)
+	var legs := Color(0.26, 0.24, 0.22)
+	var leather := Color(0.28, 0.19, 0.12)
+	var skin := Color(0.84, 0.68, 0.58)
+	var hair := Color(0.03, 0.03, 0.035)
 	var trim := Color(0.55, 0.47, 0.30)
 
-	for side in [-1.0, 1.0]:
-		var x: float = side * 0.1
-		_part("capsule", Vector3(0.15, 0.62, 0), legs, Vector3(x, 0.58 + g, 0))
-		_part("capsule", Vector3(0.17, 0.34, 0), leather, Vector3(x, 0.17 + g, -0.01))
-		_part("box", Vector3(0.12, 0.07, 0.22), leather, Vector3(x, 0.035 + g, -0.05))
-	# Tunic: fitted chest, flared skirt to mid-thigh
-	_part("cylinder", Vector3(0.36, 0.5, 0.32), tunic, Vector3(0, 1.2 + g, 0)).scale = Vector3(1, 1, 0.72)
-	_part("cylinder", Vector3(0.34, 0.36, 0.5), tunic.darkened(0.08), Vector3(0, 0.84 + g, 0)).scale = Vector3(1, 1, 0.8)
-	_part("cylinder", Vector3(0.355, 0.06, 0.355), leather, Vector3(0, 0.98 + g, 0)).scale = Vector3(1, 1, 0.75)
-	_part("box", Vector3(0.07, 0.06, 0.02), trim, Vector3(0, 0.98 + g, -0.135))
-	_part("box", Vector3(0.1, 0.12, 0.05), leather, Vector3(-0.14, 0.92 + g, -0.08)) # pouch
-	# Short mantle over the shoulders, and a cloth hanging down the back
-	_part("cylinder", Vector3(0.24, 0.16, 0.5), mantle, Vector3(0, 1.42 + g, 0)).scale = Vector3(1, 1, 0.8)
-	var back := _part("box", Vector3(0.38, 0.75, 0.025), mantle, Vector3(0, 1.08 + g, 0.15))
-	back.rotation.x = 0.08
-	# Arms: dark sleeves, leather bracers, hands
-	for side in [-1.0, 1.0]:
-		var x: float = side * 0.25
-		var upper := _part("capsule", Vector3(0.11, 0.34, 0), tunic, Vector3(x, 1.28 + g, 0))
-		upper.rotation.z = side * 0.08
-		_part("capsule", Vector3(0.1, 0.3, 0), leather, Vector3(x + side * 0.02, 1.0 + g, 0))
-		_part("sphere", Vector3(0.09, 0.1, 0), skin, Vector3(x + side * 0.025, 0.82 + g, 0))
-	# Neck and head
-	_part("cylinder", Vector3(0.1, 0.1, 0.11), skin, Vector3(0, 1.52 + g, 0))
-	_part("sphere", Vector3(0.21, 0.26, 0), skin, Vector3(0, 1.66 + g, -0.005)).scale = Vector3(1, 1, 1.05)
-	_part("box", Vector3(0.04, 0.012, 0.01), hair, Vector3(-0.045, 1.675 + g, -0.105))
-	_part("box", Vector3(0.04, 0.012, 0.01), hair, Vector3(0.045, 1.675 + g, -0.105))
-	# Long black hair, parted in the middle, falling past the ears to the jaw
-	for side in [-1.0, 1.0]:
-		var half := _part("sphere", Vector3(0.13, 0.15, 0), hair, Vector3(side * 0.052, 1.745 + g, 0.03))
-		half.scale = Vector3(1.0, 1.0, 1.55)
-		half.rotation.z = side * 0.35
-		var lock := _part("box", Vector3(0.035, 0.24, 0.13), hair, Vector3(side * 0.105, 1.6 + g, -0.02))
-		lock.rotation.z = side * 0.06
-		var bang := _part("box", Vector3(0.07, 0.06, 0.02), hair, Vector3(side * 0.06, 1.745 + g, -0.1))
-		bang.rotation.z = side * -0.5
-	_part("box", Vector3(0.2, 0.24, 0.06), hair, Vector3(0, 1.6 + g, 0.09)).rotation.x = -0.12
-	_set_matte(_rig, hair)
-
-	# Scabbard on the left hip
-	var scab := _part("box", Vector3(0.035, 0.05, 0.85), mantle, Vector3(-0.2, 0.92 + g, 0.15))
+	# Hips and legs
+	var hips := _joint("hips", _rig, Vector3.ZERO)
+	_part("cylinder", Vector3(0.34, 0.36, 0.5), tunic.darkened(0.08), Vector3(0, -0.12, 0), hips).scale = Vector3(1, 1, 0.8)
+	_part("cylinder", Vector3(0.355, 0.06, 0.355), leather, Vector3(0, 0.03, 0), hips).scale = Vector3(1, 1, 0.75)
+	_part("box", Vector3(0.07, 0.06, 0.02), trim, Vector3(0, 0.03, -0.135), hips)
+	_part("box", Vector3(0.1, 0.12, 0.05), leather, Vector3(-0.14, -0.03, -0.08), hips)
+	var scab := _part("box", Vector3(0.035, 0.05, 0.85), mantle, Vector3(-0.2, -0.03, 0.15), hips)
 	scab.rotation.x = -0.6
+	for side in ["l", "r"]:
+		var sx := -0.1 if side == "l" else 0.1
+		var thigh := _joint("thigh_" + side, hips, Vector3(sx, -0.02, 0))
+		_part("capsule", Vector3(0.15, 0.48, 0), legs, Vector3(0, -0.22, 0), thigh)
+		var knee := _joint("knee_" + side, thigh, Vector3(0, -0.44, 0))
+		_part("capsule", Vector3(0.13, 0.46, 0), legs, Vector3(0, -0.2, 0), knee)
+		_part("capsule", Vector3(0.155, 0.3, 0), leather, Vector3(0, -0.3, -0.005), knee)
+		_part("box", Vector3(0.11, 0.07, 0.24), leather, Vector3(0, -0.445, -0.05), knee)
 
-	# Katana in the right hand: wrapped grip, round guard, long slim blade.
+	# Torso, mantle and back cloth
+	var spine := _joint("spine", _rig, Vector3(0, 0.05, 0))
+	_part("cylinder", Vector3(0.38, 0.5, 0.32), tunic, Vector3(0, 0.22, 0), spine).scale = Vector3(1, 1, 0.7)
+	_part("cylinder", Vector3(0.25, 0.16, 0.52), mantle, Vector3(0, 0.44, 0), spine).scale = Vector3(1, 1, 0.8)
+	var back := _part("box", Vector3(0.38, 0.75, 0.025), mantle, Vector3(0, 0.1, 0.15), spine)
+	back.rotation.x = 0.08
+
+	# Head, face and hair
+	var head := _joint("head", spine, Vector3(0, 0.5, 0))
+	_part("cylinder", Vector3(0.1, 0.1, 0.11), skin, Vector3(0, 0.0, 0), head)
+	_part("sphere", Vector3(0.205, 0.255, 0), skin, Vector3(0, 0.13, -0.005), head).scale = Vector3(1, 1, 1.08)
+	_part("box", Vector3(0.035, 0.012, 0.01), hair, Vector3(-0.045, 0.14, -0.108), head)
+	_part("box", Vector3(0.035, 0.012, 0.01), hair, Vector3(0.045, 0.14, -0.108), head)
+	_part("box", Vector3(0.05, 0.008, 0.01), Color(0.55, 0.38, 0.34), Vector3(0, 0.06, -0.105), head)
+	var cap := _part("sphere", Vector3(0.235, 0.245, 0), hair, Vector3(0, 0.165, 0.014), head)
+	cap.scale = Vector3(1.0, 0.85, 1.08)
+	var bang := _part("box", Vector3(0.17, 0.055, 0.03), hair, Vector3(0.025, 0.2, -0.105), head)
+	bang.rotation = Vector3(0.25, 0, -0.38) # swept to one side
+	var bang2 := _part("box", Vector3(0.09, 0.05, 0.025), hair, Vector3(-0.07, 0.205, -0.1), head)
+	bang2.rotation = Vector3(0.25, 0, -0.15)
+	for sx in [-0.113, 0.113]:
+		_part("box", Vector3(0.03, 0.15, 0.13), hair, Vector3(sx, 0.105, 0.0), head)
+	_part("box", Vector3(0.2, 0.13, 0.05), hair, Vector3(0, 0.1, 0.095), head)
+	var tail := _joint("ponytail", head, Vector3(0, 0.15, 0.12))
+	_part("cylinder", Vector3(0.05, 0.03, 0.05), leather, Vector3.ZERO, tail).rotation.x = 1.2
+	_part("capsule", Vector3(0.06, 0.24, 0), hair, Vector3(0, -0.1, 0.02), tail)
+
+	# Arms (posed every frame by _animate_body; they reach for the sword grip)
+	for side in ["l", "r"]:
+		var sx := -0.235 if side == "l" else 0.235
+		var shoulder := _joint("shoulder_" + side, spine, Vector3(sx, 0.43, 0))
+		_part("capsule", Vector3(0.11, 0.34, 0), tunic, Vector3(0, -0.14, 0), shoulder)
+		var elbow := _joint("elbow_" + side, shoulder, Vector3(0, -ARM_UPPER, 0))
+		_part("capsule", Vector3(0.095, 0.3, 0), leather, Vector3(0, -0.13, 0), elbow)
+		_part("sphere", Vector3(0.085, 0.1, 0), skin, Vector3(0, -ARM_LOWER, 0), elbow)
+
+	# Katana. The pivot sits at the right shoulder: its rotation is the swing.
+	# The grip is an arm's length out, and the hands are placed on it.
 	_weapon = Node3D.new()
 	_weapon.name = "WeaponPivot"
-	_weapon.position = Vector3(0.275, 0.82 + g, -0.02)
-	_rig.add_child(_weapon)
-	_part("box", Vector3(0.035, 0.04, 0.26), Color(0.10, 0.09, 0.10), Vector3(0, 0, 0.04), _weapon)
-	var guard := _part("cylinder", Vector3(0.1, 0.015, 0.1), Color(0.55, 0.45, 0.25), Vector3(0, 0, -0.1), _weapon)
+	_weapon.position = Vector3(0.18, 0.4, -0.05)
+	spine.add_child(_weapon)
+	_part("box", Vector3(0.035, 0.04, 0.26), Color(0.10, 0.09, 0.10), Vector3(0, 0, GRIP_Z), _weapon)
+	var guard := _part("cylinder", Vector3(0.1, 0.015, 0.1), Color(0.55, 0.45, 0.25), Vector3(0, 0, GRIP_Z - 0.14), _weapon)
 	guard.rotation.x = PI * 0.5
-	_blade = _part("box", Vector3(0.008, 0.032, 0.72), Color(0.82, 0.85, 0.88), Vector3(0, 0.004, -0.46), _weapon)
+	_blade = _part("box", Vector3(0.008, 0.032, 0.72), Color(0.82, 0.85, 0.88), Vector3(0, 0.004, GRIP_Z - 0.5), _weapon)
 	var blade_mat: ShaderMaterial = _blade.material_override
-	blade_mat.set_shader_parameter("roughness", 0.2)
-	blade_mat.set_shader_parameter("specular_strength", 0.9)
-	var tip := _part("prism", Vector3(0.032, 0.07, 0.008), Color(0.82, 0.85, 0.88), Vector3(0, 0.004, -0.85), _weapon)
+	blade_mat.set_shader_parameter("roughness", 0.18)
+	blade_mat.set_shader_parameter("metallic", 1.0)
+	var tip := _part("prism", Vector3(0.032, 0.07, 0.008), Color(0.82, 0.85, 0.88), Vector3(0, 0.004, GRIP_Z - 0.89), _weapon)
 	tip.rotation = Vector3(-PI * 0.5, 0, PI * 0.5)
+
+	_set_matte(_rig, hair)
+	Toon.set_param(_rig, "sheen", 0.25) # soft cloth / skin sheen
+	blade_mat.set_shader_parameter("sheen", 0.0)
+
+
+func _joint(joint_name: String, parent: Node3D, pos: Vector3) -> Node3D:
+	var j := Node3D.new()
+	j.name = joint_name
+	j.position = pos
+	parent.add_child(j)
+	_joints[joint_name] = j
+	return j
+
+
+# ---------------------------------------------------------------- body animation
+
+## Poses the placeholder hero every frame: run cycle, idle breathing, jump,
+## roll, glide, combat stances, hit reactions. Arms reach for the sword grip
+## (two-handed) using simple two-bone IK.
+func _animate_body(delta: float) -> void:
+	if _joints.is_empty():
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var t := Time.get_ticks_msec() * 0.001
+	var pose := {}
+	var two_handed := true
+	var arms_free := false
+	var blend := 14.0
+
+	match state:
+		State.MOVE:
+			if speed > 0.4:
+				var amt := clampf(speed / sprint_speed, 0.0, 1.0)
+				_run_phase += delta * (5.0 + speed * 0.9)
+				var p := _run_phase
+				var swing := lerpf(0.45, 0.95, amt)
+				pose["thigh_l"] = Vector3(sin(p) * swing, 0, 0)
+				pose["thigh_r"] = Vector3(sin(p + PI) * swing, 0, 0)
+				pose["knee_l"] = Vector3(-(0.2 + maxf(0.0, -cos(p)) * 1.3 * swing), 0, 0)
+				pose["knee_r"] = Vector3(-(0.2 + maxf(0.0, -cos(p + PI)) * 1.3 * swing), 0, 0)
+				pose["spine"] = Vector3(-0.08 - 0.22 * amt, sin(p) * 0.18, 0)
+				pose["hips"] = Vector3(0, -sin(p) * 0.12, 0)
+				pose["head"] = Vector3(0.08 + 0.15 * amt, -sin(p) * 0.1, 0)
+				pose["ponytail"] = Vector3(0.4 + amt * 0.6 + sin(p * 2.0) * 0.1, 0, sin(p) * 0.15)
+				if amt > 0.55:
+					# Sprinting: sword held low to the side, left arm pumps.
+					two_handed = false
+					pose["shoulder_l"] = Vector3(-sin(p) * 0.9, 0, -0.15)
+					pose["elbow_l"] = Vector3(1.3, 0, 0)
+				_rig.position.y = absf(sin(p)) * 0.06 * (0.5 + amt)
+			else:
+				# Idle: relaxed guard, slow breathing.
+				var b := sin(t * 1.7)
+				pose["spine"] = Vector3(b * 0.025, 0.15, 0)
+				pose["head"] = Vector3(-b * 0.02, -0.12, 0)
+				pose["thigh_l"] = Vector3(0.15, 0, -0.06)
+				pose["thigh_r"] = Vector3(-0.12, 0, 0.06)
+				pose["knee_l"] = Vector3(-0.22, 0, 0)
+				pose["knee_r"] = Vector3(-0.12, 0, 0)
+				pose["ponytail"] = Vector3(0.15 + b * 0.03, 0, 0)
+				_rig.position.y = lerpf(_rig.position.y, -0.02 + b * 0.004, 8.0 * delta)
+		State.AIR:
+			var rising := velocity.y > 0.0
+			pose["thigh_l"] = Vector3(0.9 if rising else 0.4, 0, -0.05)
+			pose["thigh_r"] = Vector3(0.1 if rising else -0.2, 0, 0.05)
+			pose["knee_l"] = Vector3(-1.3 if rising else -0.6, 0, 0)
+			pose["knee_r"] = Vector3(-0.5 if rising else -0.3, 0, 0)
+			pose["spine"] = Vector3(-0.15, 0, 0)
+			pose["ponytail"] = Vector3(1.4 if not rising else 0.2, 0, 0)
+		State.GLIDE:
+			arms_free = true
+			pose["shoulder_l"] = Vector3(2.85, 0, 0.12)
+			pose["shoulder_r"] = Vector3(2.85, 0, -0.12)
+			pose["elbow_l"] = Vector3(0.35, 0, 0)
+			pose["elbow_r"] = Vector3(0.35, 0, 0)
+			pose["thigh_l"] = Vector3(0.25 + sin(t * 2.0) * 0.1, 0, 0)
+			pose["thigh_r"] = Vector3(-0.1 - sin(t * 2.0) * 0.1, 0, 0)
+			pose["knee_l"] = Vector3(-0.4, 0, 0)
+			pose["knee_r"] = Vector3(-0.2, 0, 0)
+			pose["spine"] = Vector3(-0.1, 0, 0)
+			pose["ponytail"] = Vector3(1.3, 0, sin(t * 4.0) * 0.2)
+		State.DODGE:
+			blend = 30.0
+			if _dodge_dir.dot(_forward()) > 0.5:
+				pose["thigh_l"] = Vector3(1.7, 0, 0)
+				pose["thigh_r"] = Vector3(1.5, 0, 0)
+				pose["knee_l"] = Vector3(-2.3, 0, 0)
+				pose["knee_r"] = Vector3(-2.2, 0, 0)
+				pose["spine"] = Vector3(-0.7, 0, 0)
+				pose["head"] = Vector3(-0.4, 0, 0)
+			else:
+				pose["thigh_l"] = Vector3(0.5, 0, -0.2)
+				pose["thigh_r"] = Vector3(0.3, 0, 0.2)
+				pose["knee_l"] = Vector3(-0.9, 0, 0)
+				pose["knee_r"] = Vector3(-0.8, 0, 0)
+				pose["spine"] = Vector3(-0.25, 0, 0)
+		State.ATTACK:
+			blend = 25.0
+			var heavy := _attack_name == "heavy"
+			two_handed = heavy or _attack_name == "light_3"
+			# Lunging stance: left foot forward, weight low; body turns with the swing.
+			pose["thigh_l"] = Vector3(0.65, 0, -0.08)
+			pose["thigh_r"] = Vector3(-0.45, 0, 0.08)
+			pose["knee_l"] = Vector3(-0.55, 0, 0)
+			pose["knee_r"] = Vector3(-0.35, 0, 0)
+			pose["spine"] = Vector3(-0.2 - _weapon.rotation.x * 0.12, -_weapon.rotation.y * 0.4, 0)
+			pose["hips"] = Vector3(0, -_weapon.rotation.y * 0.15, 0)
+			pose["head"] = Vector3(0.1, _weapon.rotation.y * 0.3, 0)
+			if not two_handed:
+				pose["shoulder_l"] = Vector3(0.5, 0, -0.5)
+				pose["elbow_l"] = Vector3(1.0, 0, 0)
+			_rig.position.y = lerpf(_rig.position.y, -0.08, 12.0 * delta)
+		State.SLAM:
+			pose["thigh_l"] = Vector3(1.4, 0, 0)
+			pose["thigh_r"] = Vector3(1.2, 0, 0)
+			pose["knee_l"] = Vector3(-1.8, 0, 0)
+			pose["knee_r"] = Vector3(-1.7, 0, 0)
+			pose["spine"] = Vector3(-0.3, 0, 0)
+			pose["ponytail"] = Vector3(2.4, 0, 0)
+		State.HURT:
+			pose["spine"] = Vector3(0.35, 0, 0.1)
+			pose["head"] = Vector3(0.35, 0, 0)
+			pose["thigh_l"] = Vector3(0.3, 0, 0)
+			pose["knee_l"] = Vector3(-0.5, 0, 0)
+		State.DEAD:
+			arms_free = true
+			pose["spine"] = Vector3(0.2, 0, 0)
+			pose["head"] = Vector3(0.3, 0.4, 0)
+			pose["shoulder_l"] = Vector3(-0.3, 0, -1.2)
+			pose["shoulder_r"] = Vector3(-0.3, 0, 1.2)
+			pose["knee_l"] = Vector3(-0.4, 0, 0)
+
+	var k := clampf(blend * delta, 0.0, 1.0)
+	for joint_name in _joints:
+		var j: Node3D = _joints[joint_name]
+		if joint_name.begins_with("shoulder") or joint_name.begins_with("elbow"):
+			continue
+		j.rotation = j.rotation.lerp(pose.get(joint_name, Vector3.ZERO), k)
+
+	_weapon.visible = state != State.GLIDE
+	var basis := _model.global_basis
+	if arms_free or not _weapon.visible:
+		for side in ["l", "r"]:
+			for part in ["shoulder_", "elbow_"]:
+				var j: Node3D = _joints[part + side]
+				j.rotation = j.rotation.lerp(pose.get(part + side, Vector3(0.1, 0, 0) if part == "shoulder_" else Vector3(0.2, 0, 0)), k)
+		return
+	# Right hand on the grip; left hand just below it, or swinging free.
+	var grip := _weapon.to_global(Vector3(0, 0, GRIP_Z + 0.04))
+	_solve_arm(_joints["shoulder_r"], _joints["elbow_r"], grip, basis * Vector3(1.0, -0.6, 0.5))
+	if two_handed:
+		var grip2 := _weapon.to_global(Vector3(0, 0, GRIP_Z + 0.13))
+		_solve_arm(_joints["shoulder_l"], _joints["elbow_l"], grip2, basis * Vector3(-1.0, -0.6, 0.5))
+	else:
+		for part in ["shoulder_l", "elbow_l"]:
+			var j: Node3D = _joints[part]
+			j.rotation = j.rotation.lerp(pose.get(part, Vector3(0.15, 0, -0.1) if part == "shoulder_l" else Vector3(0.4, 0, 0)), k)
+
+
+## Two-bone IK: bends the arm so the hand reaches `target`.
+## `pole` is the direction the elbow should point to.
+func _solve_arm(shoulder: Node3D, elbow: Node3D, target: Vector3, pole: Vector3) -> void:
+	var s := shoulder.global_position
+	var d := target - s
+	var dist := clampf(d.length(), 0.05, ARM_UPPER + ARM_LOWER - 0.001)
+	var dn := d.normalized()
+	var a := acos(clampf((ARM_UPPER * ARM_UPPER + dist * dist - ARM_LOWER * ARM_LOWER) / (2.0 * ARM_UPPER * dist), -1.0, 1.0))
+	var pp := (pole - dn * pole.dot(dn)).normalized()
+	var upper_dir := (dn * cos(a) + pp * sin(a)).normalized()
+	var y := -upper_dir
+	var z := (pp - y * pp.dot(y)).normalized()
+	var x := y.cross(z)
+	shoulder.global_basis = Basis(x, y, z)
+	var inner := acos(clampf((ARM_UPPER * ARM_UPPER + ARM_LOWER * ARM_LOWER - dist * dist) / (2.0 * ARM_UPPER * ARM_LOWER), -1.0, 1.0))
+	elbow.rotation = Vector3(PI - inner, 0.0, 0.0)
 
 
 ## Makes every part of the given color matte (so hair doesn't look plastic).

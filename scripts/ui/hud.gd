@@ -6,6 +6,7 @@ var _health_bar: ProgressBar
 var _stamina_bar: ProgressBar
 var _stamina_fill: StyleBoxFlat
 var _ki_bar: ProgressBar
+var _stamina_color: Color
 var _moves_label: Label
 var _toast: Label
 var _banner: PanelContainer
@@ -13,6 +14,7 @@ var _banner_title: Label
 var _banner_text: Label
 var _focus_tint: ColorRect
 var _help: Label
+var _help_panel: PanelContainer
 var _toast_tween: Tween
 var _banner_tween: Tween
 
@@ -29,16 +31,20 @@ func _ready() -> void:
 	_focus_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_focus_tint)
 
+	var frame := PanelContainer.new()
+	frame.position = Vector2(24, 20)
+	frame.add_theme_stylebox_override("panel", UiStyle.panel(Color(0.04, 0.045, 0.05, 0.62), UiStyle.BORDER_DIM, 1, 4, 10, 12))
+	root.add_child(frame)
 	var bars := VBoxContainer.new()
-	bars.position = Vector2(28, 24)
-	bars.add_theme_constant_override("separation", 8)
-	root.add_child(bars)
-	_health_bar = _make_bar(Color(0.93, 0.32, 0.36), 320)
+	bars.add_theme_constant_override("separation", 7)
+	frame.add_child(bars)
+	_health_bar = _make_bar(Color(0.78, 0.2, 0.2), 320)
 	bars.add_child(_labeled("Health", _health_bar))
-	_stamina_bar = _make_bar(Color(0.55, 0.88, 0.45), 240)
+	_stamina_bar = _make_bar(Color(0.42, 0.72, 0.32), 240)
 	_stamina_fill = _stamina_bar.get_theme_stylebox("fill")
+	_stamina_color = _stamina_fill.bg_color
 	bars.add_child(_labeled("Stamina", _stamina_bar))
-	_ki_bar = _make_bar(Color(0.45, 0.9, 1.0), 240)
+	_ki_bar = _make_bar(Color(0.3, 0.75, 0.95), 240)
 	bars.add_child(_labeled("Ki", _ki_bar))
 	_moves_label = _make_label(16)
 	_moves_label.modulate = Color(1, 1, 1, 0.9)
@@ -54,14 +60,7 @@ func _ready() -> void:
 	root.add_child(_toast)
 
 	_banner = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.1, 0.16, 0.85)
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 28
-	sb.content_margin_right = 28
-	sb.content_margin_top = 16
-	sb.content_margin_bottom = 16
-	_banner.add_theme_stylebox_override("panel", sb)
+	_banner.add_theme_stylebox_override("panel", UiStyle.panel(UiStyle.BG, UiStyle.BORDER, 2, 4, 18, 20))
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.position = Vector2(-330, 90)
 	_banner.custom_minimum_size = Vector2(660, 0)
@@ -77,10 +76,12 @@ func _ready() -> void:
 	vb.add_child(_banner_text)
 	root.add_child(_banner)
 
-	_help = _make_label(15)
-	_help.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_help.position = Vector2(-330, 24)
-	_help.size = Vector2(300, 400)
+	_help_panel = PanelContainer.new()
+	_help_panel.add_theme_stylebox_override("panel", UiStyle.panel(Color(0.04, 0.045, 0.05, 0.62), UiStyle.BORDER_DIM, 1, 4, 10, 12))
+	_help_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_help_panel.position = Vector2(-344, 20)
+	root.add_child(_help_panel)
+	_help = _make_label(14)
 	_help.text = """CONTROLS  (H to hide)
 WASD / Left stick – Move
 Mouse / Right stick – Camera
@@ -92,8 +93,9 @@ E / RT – Ki blast
 Left click / X – Light attack (combo x3)
 Right click / Y – Heavy attack
 Tab / LB – Lock on
+I / Start – Inventory
 Esc – Free the mouse"""
-	root.add_child(_help)
+	_help_panel.add_child(_help)
 
 	GameState.ability_unlocked.connect(_on_ability_unlocked)
 	GameState.focus_started.connect(func(): _tween_focus(0.18))
@@ -109,7 +111,7 @@ func connect_player(p: Player) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_help"):
-		_help.visible = not _help.visible
+		_help_panel.visible = not _help_panel.visible
 
 
 func show_toast(text: String) -> void:
@@ -147,7 +149,7 @@ func _on_ki(current: float, maximum: float) -> void:
 func _on_stamina(current: float, maximum: float, exhausted: bool) -> void:
 	_stamina_bar.max_value = maximum
 	_stamina_bar.value = current
-	_stamina_fill.bg_color = Color(0.95, 0.45, 0.3) if exhausted else Color(0.55, 0.88, 0.45)
+	_stamina_fill.bg_color = Color(0.85, 0.35, 0.25) if exhausted else _stamina_color
 
 
 func _on_ability_unlocked(id: String) -> void:
@@ -157,14 +159,7 @@ func _on_ability_unlocked(id: String) -> void:
 
 
 func _refresh_moves() -> void:
-	var lines := ["Moves: Run, Jump, Dodge, Katana Light & Heavy, Ki Blast"]
-	for id in GameState.ABILITIES:
-		var info: Dictionary = GameState.ABILITIES[id]
-		if GameState.has_ability(id):
-			lines.append("  + %s" % info["move"])
-		else:
-			lines.append("  ? ??? (find a beam of light)")
-	_moves_label.text = "\n".join(lines)
+	_moves_label.text = "Relics %d / %d      [I] Inventory" % [GameState.items.size(), GameState.ABILITIES.size()]
 
 
 func _tween_focus(alpha: float) -> void:
@@ -172,19 +167,7 @@ func _tween_focus(alpha: float) -> void:
 
 
 func _make_bar(color: Color, width: float) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(width, 16)
-	bar.show_percentage = false
-	bar.value = 100
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.08, 0.08, 0.12, 0.7)
-	bg.set_corner_radius_all(8)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(8)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fill)
-	return bar
+	return UiStyle.bar(color, width, 14)
 
 
 func _labeled(text: String, bar: Control) -> Control:
@@ -201,7 +184,8 @@ func _labeled(text: String, bar: Control) -> Control:
 func _make_label(font_size: int) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
+	l.add_theme_color_override("font_color", UiStyle.TEXT)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	l.add_theme_constant_override("outline_size", 6)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l

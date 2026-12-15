@@ -1,15 +1,14 @@
-// Painterly alien sky at golden hour: color gradient, a soft sun, a huge ringed planet,
-// a small moon and drifting toon clouds.
+// Realistic sky: a real photographed sky (Poly Haven HDRI, CC0) with a huge
+// ringed planet and a small moon added on top, softened by atmospheric haze.
 shader_type sky;
 
-uniform vec4 top_color : source_color = vec4(0.30, 0.44, 0.64, 1.0);
-uniform vec4 horizon_color : source_color = vec4(0.88, 0.80, 0.68, 1.0);
-uniform vec4 ground_color : source_color = vec4(0.52, 0.50, 0.48, 1.0);
-uniform vec4 sun_color : source_color = vec4(1.0, 0.86, 0.62, 1.0);
-uniform vec4 cloud_color : source_color = vec4(1.0, 0.92, 0.80, 1.0);
-uniform vec4 cloud_shadow : source_color = vec4(0.55, 0.56, 0.64, 1.0);
-uniform float cloud_cover : hint_range(0.0, 1.0) = 0.48;
-uniform float cloud_speed = 0.006;
+uniform sampler2D panorama : source_color, filter_linear;
+uniform float sky_energy = 1.0;
+uniform float sky_rotation = 0.0; // radians, to turn the photo
+uniform vec4 haze_color : source_color = vec4(0.78, 0.64, 0.50, 1.0);
+uniform float haze_amount : hint_range(0.0, 1.0) = 0.45; // dusty, smoky air near the horizon
+uniform float sun_size = 0.9994;
+uniform float sun2_size = 0.99975;
 uniform vec3 planet_dir = vec3(-0.55, 0.30, -0.78);
 uniform float planet_size = 0.17;
 uniform vec4 planet_color : source_color = vec4(0.96, 0.80, 0.68, 1.0);
@@ -19,7 +18,7 @@ uniform vec3 moon_dir = vec3(0.70, 0.42, -0.58);
 uniform float moon_size = 0.045;
 uniform vec4 moon_color : source_color = vec4(0.88, 0.86, 0.98, 1.0);
 
-// Draws a toon planet (with optional ring) onto the sky color.
+// Draws a planet (with optional ring) onto the sky color.
 vec3 draw_planet(vec3 col, vec3 dir, vec3 pdir, float psize, vec3 c1, vec3 c2, float ring_amt, float haze) {
 	vec3 pd = normalize(pdir);
 	if (dot(dir, pd) <= 0.0) {
@@ -49,53 +48,33 @@ vec3 draw_planet(vec3 col, vec3 dir, vec3 pdir, float psize, vec3 c1, vec3 c2, f
 	return col;
 }
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 5; i++) {
-		v += a * noise(p);
-		p *= 2.03;
-		a *= 0.5;
-	}
-	return v;
-}
-
 void sky() {
 	vec3 dir = EYEDIR;
-	float y = dir.y;
-	vec3 col = mix(horizon_color.rgb, top_color.rgb, smoothstep(-0.02, 0.55, y));
-	col = mix(col, ground_color.rgb, smoothstep(0.0, -0.15, y));
-
+	float ang = atan(dir.x, -dir.z) + sky_rotation;
+	vec2 uv = vec2(fract(ang / TAU + 0.5), acos(clamp(dir.y, -1.0, 1.0)) / PI);
+	vec3 col = texture(panorama, uv).rgb * sky_energy;
+	// Dust and smoke: desaturate and tint the sky, strongest near the horizon.
+	float lum = dot(col, vec3(0.3, 0.59, 0.11));
+	float hz = haze_amount * (1.0 - smoothstep(0.0, 0.6, abs(dir.y)));
+	col = mix(col, mix(vec3(lum), col, 0.6) * 0.85, haze_amount * 0.6);
+	col = mix(col, haze_color.rgb * max(lum, 0.6), hz);
 	if (!AT_CUBEMAP_PASS) {
-		float d = dot(dir, LIGHT0_DIRECTION);
-		col += sun_color.rgb * 0.35 * pow(max(d, 0.0), 12.0);
-		col += sun_color.rgb * 0.5 * pow(max(d, 0.0), 300.0);
-		col = mix(col, sun_color.rgb * 1.6, smoothstep(0.9993, 0.9995, d));
-	}
-
-	col = draw_planet(col, dir, planet_dir, planet_size, planet_color.rgb, planet_band.rgb, 1.0, 0.5);
-	col = draw_planet(col, dir, moon_dir, moon_size, moon_color.rgb, moon_color.rgb * 0.9, 0.0, 0.6);
-
-	if (y > 0.0) {
-		vec2 uv = dir.xz / (y + 0.15) * 0.6 + vec2(TIME * cloud_speed, TIME * cloud_speed * 0.3);
-		float n = fbm(uv);
-		float threshold = 1.0 - cloud_cover;
-		float cloud = smoothstep(threshold - 0.05, threshold + 0.15, n);
-		float shade = smoothstep(threshold, threshold + 0.25, fbm(uv + LIGHT0_DIRECTION.xz * 0.06));
-		vec3 c = mix(cloud_shadow.rgb, cloud_color.rgb, shade);
-		c = mix(c, sun_color.rgb * 1.2, 0.35 * pow(max(dot(dir, LIGHT0_DIRECTION), 0.0), 6.0));
-		col = mix(col, c, cloud * smoothstep(0.0, 0.12, y));
+		// Planets fade into the haze near the horizon.
+		float haze = smoothstep(-0.02, 0.35, dir.y);
+		vec3 bg = col;
+		col = draw_planet(col, dir, planet_dir, planet_size, planet_color.rgb, planet_band.rgb, 1.0, 0.55 * haze);
+		// The two suns
+		if (LIGHT0_ENABLED) {
+			float d0 = dot(dir, LIGHT0_DIRECTION);
+			col += LIGHT0_COLOR * (0.25 * pow(max(d0, 0.0), 40.0) + 6.0 * smoothstep(sun_size, sun_size + 0.0002, d0));
+		}
+		if (LIGHT1_ENABLED) {
+			float d1 = dot(dir, LIGHT1_DIRECTION);
+			col += LIGHT1_COLOR * (0.35 * pow(max(d1, 0.0), 60.0) + 8.0 * smoothstep(sun2_size, sun2_size + 0.0001, d1));
+		}
+		col = draw_planet(col, dir, moon_dir, moon_size, moon_color.rgb, moon_color.rgb * 0.9, 0.0, 0.7 * haze);
+		// Keep the planet as bright as the sky behind it so it reads as far away.
+		col = mix(bg, col * max(dot(bg, vec3(0.33)), 0.3) * 1.4, step(0.0001, distance(col, bg)));
 	}
 	COLOR = col;
 }

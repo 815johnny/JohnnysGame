@@ -13,7 +13,7 @@ extends Node3D
 @export var size := 320
 @export var water_level := 0.0
 @export var hill_height := 14.0
-@export var tree_count := 260
+@export var tree_count := 170
 @export var rock_count := 90
 @export var grass_blades := 90000
 @export var grass_radius := 85.0
@@ -23,7 +23,7 @@ const PEAK := Vector2(55, -55)
 const PEAK_RADIUS := 70.0
 const PEAK_HEIGHT := 32.0
 
-const TERRAIN_SHADER := preload("res://shaders/terrain_toon.gdshader")
+const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const GRASS_SHADER := preload("res://shaders/grass.gdshader")
 
@@ -60,6 +60,7 @@ func generate() -> void:
 	_build_water()
 	_build_crash_site()
 	_build_scrap_heaps()
+	_build_ruins()
 	_scatter_trees_and_rocks()
 	_build_grass()
 
@@ -142,6 +143,11 @@ func _build_ground() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = TERRAIN_SHADER
 	mat.set_shader_parameter("water_level", water_level)
+	for layer in [["grass", "leafy_grass"], ["dirt", "forest_ground_04"], ["rock", "mossy_rock"], ["sand", "coast_sand_01"]]:
+		var base := "res://assets/textures/%s/%s" % [layer[1], layer[1]]
+		mat.set_shader_parameter(layer[0] + "_albedo", load(base + "_diff.jpg"))
+		mat.set_shader_parameter(layer[0] + "_normal", load(base + "_nor.jpg"))
+	mat.set_shader_parameter("grass_rough", load("res://assets/textures/leafy_grass/leafy_grass_rough.jpg"))
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
 	mi.mesh = mesh
@@ -177,76 +183,261 @@ func _build_water() -> void:
 	add_child(mi)
 
 
-## The hero's wrecked ship, nose-first in the meadow where the game starts.
+## The hero's wrecked ship: a sleek black fighter, nose dug into the meadow,
+## one wing torn off, engines still sparking, and a scorched furrow behind it.
 func _build_crash_site() -> void:
 	var ship := StaticBody3D.new()
 	ship.name = "CrashedShip"
 	add_child(ship)
 	var base := ground_point(-7.0, -2.0)
 	ship.position = base
-	ship.rotation = Vector3(0.0, 0.5, -0.22) # tilted, nose dug into the ground
+	ship.rotation = Vector3(0.05, 0.5, 0.14) # nose (toward -X) dug into the ground
 
-	var hull := Color(0.66, 0.67, 0.68)
-	var trim := Color(0.62, 0.30, 0.14)
-	var dark := Color(0.22, 0.23, 0.28)
-	var body := Toon.shape(ship, "capsule", Vector3(3.0, 12.0, 0), hull, Vector3(0, 1.4, 0), 0.05)
-	body.rotation.z = PI * 0.5
-	Toon.shape(ship, "box", Vector3(9.0, 0.25, 3.2), trim, Vector3(-0.6, 1.4, 0), 0.04).rotation.z = 0.02
-	var cockpit := Toon.shape(ship, "sphere", Vector3(1.8, 1.2, 0), Color(0.40, 0.80, 0.95), Vector3(-4.2, 2.4, 0), 0.04)
-	cockpit.scale = Vector3(1.6, 1.0, 1.0)
-	# One wing intact, one snapped off and lying nearby
-	var wing := Toon.shape(ship, "box", Vector3(3.5, 0.25, 6.0), hull, Vector3(1.2, 1.0, -3.6), 0.05)
-	wing.rotation.y = 0.35
-	var broken := Toon.shape(self, "box", Vector3(3.2, 0.25, 4.5), hull.darkened(0.1),
-			ground_point(-2.0, 7.0, 0.6), 0.05)
-	broken.rotation = Vector3(0.4, 1.2, 0.25)
-	# Engines with a faint glow
-	for z in [-0.8, 0.8]:
-		var eng := Toon.shape(ship, "cylinder", Vector3(1.0, 1.8, 1.2), dark, Vector3(6.4, 1.4, z), 0.04)
+	var black := Color(0.045, 0.045, 0.05)
+	var graphite := Color(0.11, 0.11, 0.12)
+	var glow_cyan := Color(0.2, 0.85, 1.0)
+	var glow_red := Color(1.0, 0.15, 0.1)
+
+	# Long, flattened fuselage
+	var body := Toon.shape(ship, "sphere", Vector3(2.0, 2.0, 0), black, Vector3(0, 1.2, 0), 0.0)
+	body.scale = Vector3(7.2, 0.75, 1.35)
+	var spine := Toon.shape(ship, "box", Vector3(9.0, 0.25, 0.5), graphite, Vector3(0.8, 1.9, 0), 0.0)
+	spine.rotation.z = 0.02
+	# Sharp nose blade
+	var nose := Toon.shape(ship, "prism", Vector3(0.8, 3.2, 0.25), graphite, Vector3(-7.4, 1.15, 0), 0.0)
+	nose.rotation = Vector3(PI * 0.5, 0, PI * 0.5)
+	# Dark glass canopy with a faint glow
+	var canopy := Toon.shape(ship, "sphere", Vector3(2.0, 2.0, 0), Color(0.02, 0.03, 0.04), Vector3(-3.4, 1.75, 0), 0.0)
+	canopy.scale = Vector3(1.9, 0.45, 0.72)
+	var cmat: ShaderMaterial = canopy.material_override
+	cmat.set_shader_parameter("roughness", 0.05)
+	cmat.set_shader_parameter("specular_amount", 1.0)
+	cmat.set_shader_parameter("glow_color", Color(0.0, 0.06, 0.09))
+
+	# Swept wings: right one intact, left one snapped short.
+	var wing_r := Toon.shape(ship, "box", Vector3(4.2, 0.14, 6.0), black, Vector3(2.0, 1.0, 3.4), 0.0)
+	wing_r.rotation = Vector3(-0.08, 0.62, 0)
+	var tip_r := Toon.shape(ship, "box", Vector3(1.6, 0.16, 0.1), glow_red, Vector3(4.6, 1.0, 6.2), 0.0)
+	tip_r.rotation.y = 0.62
+	var wing_l := Toon.shape(ship, "box", Vector3(3.6, 0.14, 2.6), black, Vector3(1.6, 1.0, -2.2), 0.0)
+	wing_l.rotation = Vector3(0.08, -0.62, 0.05)
+	# Twin tail fins, canted outward and swept back
+	for side in [-1.0, 1.0]:
+		var fin := Toon.shape(ship, "box", Vector3(2.4, 1.9, 0.1), graphite, Vector3(5.4, 2.3, side * 0.95), 0.0)
+		fin.rotation = Vector3(side * 0.3, 0, -0.55)
+		var stripe := Toon.shape(ship, "box", Vector3(2.0, 0.06, 0.12), glow_cyan, Vector3(5.5, 2.6, side * 1.05), 0.0)
+		stripe.rotation = Vector3(side * 0.3, 0, -0.55)
+	# Engines with dim, flickering thrusters
+	var thrusters: Array[ShaderMaterial] = []
+	for side in [-1.0, 1.0]:
+		var eng := Toon.shape(ship, "cylinder", Vector3(1.1, 2.8, 1.25), graphite, Vector3(5.9, 1.15, side * 1.05), 0.0)
 		eng.rotation.z = PI * 0.5
-		var glow := Toon.shape(ship, "cylinder", Vector3(0.8, 0.1, 0.8), Color(1.0, 0.6, 0.3), Vector3(7.35, 1.4, z), 0.0)
-		glow.rotation.z = PI * 0.5
-		(glow.material_override as ShaderMaterial).set_shader_parameter("glow_color", Color(1.0, 0.45, 0.15))
+		var ring := Toon.shape(ship, "cylinder", Vector3(1.2, 0.2, 1.2), black, Vector3(7.3, 1.15, side * 1.05), 0.0)
+		ring.rotation.z = PI * 0.5
+		var core := Toon.shape(ship, "cylinder", Vector3(0.85, 0.05, 0.85), glow_cyan, Vector3(7.42, 1.15, side * 1.05), 0.0)
+		core.rotation.z = PI * 0.5
+		thrusters.append(core.material_override)
+	# Light strips along the hull (some dead)
+	for side in [-1.0, 1.0]:
+		var strip := Toon.shape(ship, "box", Vector3(7.0, 0.05, 0.05), glow_cyan, Vector3(-0.5, 1.15, side * 1.33), 0.0)
+		strip.rotation.y = side * -0.04
+		thrusters.append(strip.material_override)
+	# Torn hull and scorch marks
+	var hole := Toon.shape(ship, "sphere", Vector3(1.4, 1.0, 0), Color(0.01, 0.01, 0.01), Vector3(2.0, 1.4, -1.15), 0.0)
+	hole.scale = Vector3(1.0, 1.0, 0.35)
+	Toon.apply_surface(ship, "metal_plate", 0.85, 0.4, 0.4)
+	# Glowing parts keep their glow, set after the texture pass:
+	for m in thrusters:
+		m.set_shader_parameter("glow_color", glow_cyan * 1.5)
+	(tip_r.material_override as ShaderMaterial).set_shader_parameter("glow_color", glow_red * 2.0)
+	# Thrusters and light strips flicker like failing power.
+	var flicker := ship.create_tween().set_loops()
+	for k in 6:
+		flicker.tween_method(_set_glows.bind(thrusters, glow_cyan), randf_range(0.2, 1.6),
+				randf_range(0.2, 1.6), randf_range(0.05, 0.6))
+
+	# The torn-off wing, lying nearby
+	var broken := Toon.shape(self, "box", Vector3(3.4, 0.14, 3.2), black, ground_point(-1.0, 8.0, 0.5), 0.0)
+	broken.rotation = Vector3(0.35, 1.1, 0.25)
+	broken.material_override = Toon.textured(black, "metal_plate", 0.85, 0.4, 0.4)
+
+	# Sparks spitting from the damaged engine
+	var sparks := CPUParticles3D.new()
+	sparks.position = Vector3(2.0, 1.4, -1.3)
+	sparks.amount = 24
+	sparks.lifetime = 0.7
+	sparks.explosiveness = 0.85
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.025, 0.025, 0.1)
+	sparks.mesh = sm
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark_mat.albedo_color = Color(1.0, 0.75, 0.35)
+	sparks.material_override = spark_mat
+	sparks.direction = Vector3(0, 0.3, -1)
+	sparks.spread = 40.0
+	sparks.initial_velocity_min = 2.0
+	sparks.initial_velocity_max = 5.0
+	sparks.gravity = Vector3(0, -9.8, 0)
+	sparks.particle_flag_align_y = true
+	ship.add_child(sparks)
+	var spark_light := OmniLight3D.new()
+	spark_light.position = sparks.position
+	spark_light.light_color = Color(1.0, 0.6, 0.3)
+	spark_light.light_energy = 1.2
+	spark_light.omni_range = 4.0
+	ship.add_child(spark_light)
 
 	# Smoke rising from the engines
 	var smoke := CPUParticles3D.new()
-	smoke.position = Vector3(6.8, 2.4, 0)
-	smoke.amount = 16
-	smoke.lifetime = 5.0
-	var puff := SphereMesh.new()
-	puff.radius = 0.6
-	puff.height = 1.2
-	puff.radial_segments = 8
-	puff.rings = 4
+	smoke.position = Vector3(6.8, 2.0, 0)
+	smoke.lifetime = 6.0
+	var puff := QuadMesh.new()
+	puff.size = Vector2(2.4, 2.4)
 	smoke.mesh = puff
-	smoke.material_override = Toon.material(Color(0.82, 0.82, 0.86), 0.0)
+	var soft := GradientTexture2D.new()
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 0.55))
+	grad.set_color(1, Color(1, 1, 1, 0.0))
+	soft.gradient = grad
+	var smoke_mat := StandardMaterial3D.new()
+	smoke_mat.albedo_texture = soft
+	smoke_mat.albedo_color = Color(0.22, 0.21, 0.21)
+	smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smoke_mat.vertex_color_use_as_albedo = true
+	smoke.material_override = smoke_mat
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.0))
+	fade.add_point(0.15, Color(1, 1, 1, 1.0))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	smoke.color_ramp = fade
+	smoke.amount = 40
 	smoke.direction = Vector3.UP
 	smoke.spread = 12.0
 	smoke.gravity = Vector3(0.4, 0.6, 0.0)
 	smoke.initial_velocity_min = 1.0
 	smoke.initial_velocity_max = 1.8
-	smoke.scale_amount_min = 0.6
-	smoke.scale_amount_max = 1.4
+	smoke.scale_amount_min = 0.8
+	smoke.scale_amount_max = 1.8
 	var curve := Curve.new()
 	curve.add_point(Vector2(0, 0.3))
-	curve.add_point(Vector2(0.3, 1.0))
-	curve.add_point(Vector2(1, 0.0))
+	curve.add_point(Vector2(1, 1.6))
 	smoke.scale_amount_curve = curve
 	ship.add_child(smoke)
 
+	# Collision
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(14.0, 3.0, 3.0)
+	box.size = Vector3(15.0, 2.0, 2.8)
 	cs.shape = box
-	cs.position = Vector3(0.5, 1.4, 0)
+	cs.position = Vector3(0.0, 1.2, 0)
 	ship.add_child(cs)
 	var wcs := CollisionShape3D.new()
 	var wbox := BoxShape3D.new()
-	wbox.size = Vector3(3.5, 0.4, 6.0)
+	wbox.size = Vector3(4.2, 0.4, 6.0)
 	wcs.shape = wbox
-	wcs.position = wing.position
-	wcs.rotation = wing.rotation
+	wcs.position = wing_r.position
+	wcs.rotation = wing_r.rotation
 	ship.add_child(wcs)
+
+	# Scorched furrow and black debris along the crash path
+	var trail_dir := Vector3(cos(-0.5), 0, sin(-0.5)) # back along the ship's +X axis
+	var furrow_mat := Toon.material(Color(0.04, 0.035, 0.03), 0.0)
+	furrow_mat.set_shader_parameter("roughness", 1.0)
+	for k in 22:
+		var d := 8.0 + k * 1.6
+		var p := base + trail_dir * d
+		var scar := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 1.0
+		sph.height = 2.0
+		scar.mesh = sph
+		scar.material_override = furrow_mat
+		add_child(scar)
+		scar.global_position = ground_point(p.x, p.z, -0.25)
+		var w := lerpf(1.6, 0.7, k / 22.0)
+		scar.scale = Vector3(1.8, 0.3, w)
+		scar.rotation.y = 0.5
+		if k % 3 == 0:
+			var debris := Toon.shape(self, "box", Vector3(randf_range(0.3, 1.2), 0.08, randf_range(0.3, 0.9)),
+					black, ground_point(p.x + randf_range(-3, 3), p.z + randf_range(-3, 3), 0.1), 0.0)
+			debris.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
+			debris.material_override = Toon.textured(black, "metal_plate", 0.85, 0.45, 0.5)
+
+
+## Ruins of the old world: toppled pylons, broken walls, collapsed arches and
+## the husks of giant droids, half-buried and rusting.
+func _build_ruins() -> void:
+	var ruins := StaticBody3D.new()
+	ruins.name = "Ruins"
+	add_child(ruins)
+	var concrete := Color(0.55, 0.53, 0.5)
+	var rust := Color(0.5, 0.34, 0.24)
+	var placed := 0
+	var tries := 0
+	while placed < 18 and tries < 400:
+		tries += 1
+		var x := _rng.randf_range(-_half * 0.75, _half * 0.75)
+		var z := _rng.randf_range(-_half * 0.75, _half * 0.75)
+		if Vector2(x, z).length() < 28.0 or get_normal(x, z).y < 0.9 or get_height(x, z) < water_level + 1.0:
+			continue
+		var root := Node3D.new()
+		root.position = ground_point(x, z)
+		root.rotation.y = _rng.randf() * TAU
+		ruins.add_child(root)
+		var kind := placed % 4
+		match kind:
+			0: # leaning steel pylon
+				var h := _rng.randf_range(10.0, 18.0)
+				var pylon := Toon.shape(root, "box", Vector3(1.0, h, 1.0), rust, Vector3(0, h * 0.45, 0), 0.0)
+				pylon.rotation.z = _rng.randf_range(0.15, 0.4)
+				for k in 4:
+					var strut := Toon.shape(root, "box", Vector3(2.6, 0.18, 0.18), rust, Vector3(0, h * (0.2 + k * 0.18), 0), 0.0)
+					strut.rotation.z = pylon.rotation.z + (0.6 if k % 2 == 0 else -0.6)
+				_add_box_collider(ruins, root, Vector3(1.0, h, 1.0), Vector3(0, h * 0.45, 0), pylon.rotation)
+			1: # broken wall
+				var segs := _rng.randi_range(3, 5)
+				for k in segs:
+					var hh := _rng.randf_range(1.2, 5.0)
+					var wall := Toon.shape(root, "box", Vector3(2.2, hh, 0.7), concrete, Vector3(k * 2.25 - segs, hh * 0.5 - 0.2, 0), 0.0)
+					wall.rotation.z = _rng.randf_range(-0.05, 0.05)
+					_add_box_collider(ruins, root, Vector3(2.2, hh, 0.7), wall.position, wall.rotation)
+			2: # collapsed arch
+				for side in [-1.0, 1.0]:
+					var col := Toon.shape(root, "box", Vector3(1.4, 6.0, 1.4), concrete, Vector3(side * 3.0, 2.8, 0), 0.0)
+					_add_box_collider(ruins, root, Vector3(1.4, 6.0, 1.4), col.position, col.rotation)
+				var lintel := Toon.shape(root, "box", Vector3(8.0, 1.2, 1.5), concrete, Vector3(1.0, 0.5, 2.2), 0.0)
+				lintel.rotation = Vector3(0.1, 0.3, 0.15)
+				_add_box_collider(ruins, root, Vector3(8.0, 1.2, 1.5), lintel.position, lintel.rotation)
+			3: # husk of a giant droid, half-buried
+				var torso := Toon.shape(root, "box", Vector3(4.5, 3.5, 3.2), rust, Vector3(0, 1.0, 0), 0.0)
+				torso.rotation = Vector3(0.35, 0, 0.25)
+				var head := Toon.shape(root, "box", Vector3(2.0, 1.6, 1.8), rust.darkened(0.2), Vector3(2.6, 0.4, -1.5), 0.0)
+				head.rotation = Vector3(0.6, 0.4, 0.9)
+				Toon.shape(root, "box", Vector3(1.4, 0.2, 0.08), Color(0.08, 0.02, 0.02), Vector3(2.7, 0.75, -2.35), 0.0).rotation = head.rotation
+				var arm := Toon.shape(root, "box", Vector3(1.0, 1.0, 5.0), rust.darkened(0.1), Vector3(-2.8, 0.2, 1.5), 0.0)
+				arm.rotation = Vector3(0.1, 0.5, 0.2)
+				_add_box_collider(ruins, root, Vector3(4.5, 3.5, 3.2), torso.position, torso.rotation)
+		Toon.apply_surface(root, "rusty_metal" if kind != 1 and kind != 2 else "rock", 0.4 if kind == 0 or kind == 3 else 0.0, 0.85, 0.4)
+		placed += 1
+
+
+func _add_box_collider(body: StaticBody3D, root: Node3D, size: Vector3, pos: Vector3, rot: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = size
+	cs.shape = b
+	body.add_child(cs)
+	cs.global_transform = root.global_transform * Transform3D(Basis.from_euler(rot), pos)
+
+
+func _set_glows(level: float, mats: Array[ShaderMaterial], color: Color) -> void:
+	for m in mats:
+		m.set_shader_parameter("glow_color", color * level)
 
 
 ## Piles of dumped junk: crates, pipes, tires and droid parts.
@@ -279,27 +470,33 @@ func _build_scrap_heaps() -> void:
 		var cs := CollisionShape3D.new()
 		var sph := SphereShape3D.new()
 		sph.radius = 1.6 * size_mult
+		# (materials get the rusty metal texture below)
 		cs.shape = sph
 		cs.position = center
 		heaps.add_child(cs)
 		placed += 1
+	Toon.apply_surface(heaps, "rusty_metal", 0.5, 0.8, 0.8)
 
 
+## Real scanned trees, rocks and shrubs (Poly Haven, CC0), scattered over the map.
 func _scatter_trees_and_rocks() -> void:
 	var colliders := StaticBody3D.new()
 	colliders.name = "TreeAndRockCollision"
 	add_child(colliders)
 
-	var trunk_xf: Array[Transform3D] = []
-	var round_xf: Array[Transform3D] = []
-	var round_col: Array[Color] = []
-	var pine_xf: Array[Transform3D] = []
-	var pine_col: Array[Color] = []
-	var rock_xf: Array[Transform3D] = []
+	var tree_parts := _load_model_parts("res://assets/models/jacaranda_tree.glb")
+	var dead_parts := _load_model_parts("res://assets/models/dead_tree_trunk_02.glb")
+	var shrub_parts := _load_model_parts("res://assets/models/shrub_04.glb")
+	var stump_parts := _load_model_parts("res://assets/models/tree_stump_01.glb")
+	var rock_parts := _load_model_parts("res://assets/models/rock_07.glb")
+	rock_parts.append_array(_load_model_parts("res://assets/models/rock_moss_set_01.glb"))
 
-	var placed := 0
+	var trees: Array[Transform3D] = []
+	var dead: Array[Transform3D] = []
+	var shrubs: Array[Transform3D] = []
+	var stumps: Array[Transform3D] = []
 	var tries := 0
-	while placed < tree_count and tries < tree_count * 20:
+	while trees.size() + dead.size() < tree_count and tries < tree_count * 20:
 		tries += 1
 		var x := _rng.randf_range(-_half * 0.85, _half * 0.85)
 		var z := _rng.randf_range(-_half * 0.85, _half * 0.85)
@@ -309,106 +506,104 @@ func _scatter_trees_and_rocks() -> void:
 		# Trees grow in loose forests.
 		if _noise.get_noise_2d(x * 3.0 + 500.0, z * 3.0) < -0.05:
 			continue
-		var s := _rng.randf_range(0.8, 1.5)
-		var base := Vector3(x, h, z)
-		var rot := Basis(Vector3.UP, _rng.randf() * TAU)
-		trunk_xf.append(Transform3D(rot.scaled(Vector3(s, s, s)), base + Vector3(0, 1.2 * s, 0)))
-		var green := Color(0.18, 0.28, 0.13).lerp(Color(0.32, 0.40, 0.16), _rng.randf())
-		if h > 18.0 or _rng.randf() < 0.35:
-			pine_xf.append(Transform3D(rot.scaled(Vector3(s, s, s)), base + Vector3(0, 3.6 * s, 0)))
-			pine_col.append(green.darkened(0.15))
+		var s := _rng.randf_range(0.8, 1.25)
+		var xf := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x, h - 0.1, z))
+		if _rng.randf() < 0.5:
+			dead.append(xf)
 		else:
-			round_xf.append(Transform3D(rot.scaled(Vector3(s, s * 0.9, s)), base + Vector3(0, 3.4 * s, 0)))
-			round_col.append(green)
+			trees.append(xf)
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
 		cyl.radius = 0.35 * s
-		cyl.height = 3.0 * s
+		cyl.height = 4.0 * s
 		cs.shape = cyl
-		cs.position = base + Vector3(0, 1.5 * s, 0)
+		cs.position = Vector3(x, h + 2.0 * s, z)
 		colliders.add_child(cs)
-		placed += 1
+		# Shrubs and stumps around the trees
+		for k in _rng.randi_range(0, 2):
+			var sx := x + _rng.randf_range(-4.0, 4.0)
+			var sz := z + _rng.randf_range(-4.0, 4.0)
+			var ss := _rng.randf_range(0.7, 1.3)
+			var sxf := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(ss, ss, ss)),
+					Vector3(sx, get_height(sx, sz) - 0.05, sz))
+			if _rng.randf() < 0.85:
+				shrubs.append(sxf)
+			else:
+				stumps.append(sxf)
 
+	var rocks: Array[Transform3D] = []
 	for k in rock_count:
 		var x := _rng.randf_range(-_half * 0.85, _half * 0.85)
 		var z := _rng.randf_range(-_half * 0.85, _half * 0.85)
 		if Vector2(x, z).length() < 16.0:
 			continue
 		var h := get_height(x, z)
-		var s := _rng.randf_range(0.6, 2.2)
-		var basis := Basis.from_euler(Vector3(_rng.randf() * 0.4, _rng.randf() * TAU, _rng.randf() * 0.4))
-		rock_xf.append(Transform3D(basis.scaled(Vector3(s * 1.3, s * 0.8, s)), Vector3(x, h + 0.2 * s, z)))
-		if s > 1.2:
+		var s := _rng.randf_range(0.6, 2.5)
+		var basis := Basis.from_euler(Vector3(_rng.randf() * 0.3, _rng.randf() * TAU, _rng.randf() * 0.3))
+		rocks.append(Transform3D(basis.scaled(Vector3(s, s, s)), Vector3(x, h - 0.15 * s, z)))
+		if s > 1.4:
 			var cs := CollisionShape3D.new()
 			var sph := SphereShape3D.new()
-			sph.radius = s * 0.8
+			sph.radius = s * 0.6
 			cs.shape = sph
 			cs.position = Vector3(x, h + 0.1 * s, z)
 			colliders.add_child(cs)
 
-	_add_multimesh("Trunks", Toon.make_mesh("cylinder", Vector3(0.45, 2.4, 0.65)),
-			Color(0.33, 0.25, 0.19), trunk_xf, [])
-	_add_multimesh("RoundTreeTops", _leafy_canopy(), Color.WHITE, round_xf, round_col)
-	_add_multimesh("PineTreeTops", _pine_canopy(), Color.WHITE, pine_xf, pine_col)
-	_add_multimesh("Rocks", _low_poly_rock(), Color(0.46, 0.44, 0.42), rock_xf, [])
+	_add_model_instances("Trees", tree_parts, trees, 260.0)
+	_add_model_instances("DeadTrees", dead_parts, dead, 260.0)
+	_add_model_instances("Shrubs", shrub_parts, shrubs, 90.0)
+	_add_model_instances("Stumps", stump_parts, stumps, 90.0)
+	# Rocks: spread the instances over the different rock shapes.
+	for i in rock_parts.size():
+		var mine: Array[Transform3D] = []
+		for k in range(i, rocks.size(), rock_parts.size()):
+			mine.append(rocks[k])
+		_add_model_instances("Rocks%d" % i, [rock_parts[i]], mine, 200.0)
 
 
-func _add_multimesh(node_name: String, mesh: Mesh, color: Color,
-		transforms: Array[Transform3D], colors: Array[Color]) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = not colors.is_empty()
-	mm.mesh = mesh
-	mm.instance_count = transforms.size()
-	for k in transforms.size():
-		mm.set_instance_transform(k, transforms[k])
-		if mm.use_colors:
-			mm.set_instance_color(k, colors[k])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = node_name
-	mmi.multimesh = mm
-	mmi.material_override = Toon.material(color, 0.05)
-	add_child(mmi)
+## Loads a .glb model and returns its meshes, each as [mesh, transform],
+## moved so the mesh sits centered on its origin with its base at y = 0.
+func _load_model_parts(path: String) -> Array:
+	var parts := []
+	var scene: PackedScene = load(path)
+	if scene == null:
+		push_warning("Missing model: " + path)
+		return parts
+	var root := scene.instantiate()
+	_collect_meshes(root, Transform3D.IDENTITY, parts)
+	root.free()
+	return parts
 
 
-## Several overlapping leaf clumps merged into one mesh.
-func _leafy_canopy() -> Mesh:
-	var st := SurfaceTool.new()
-	var clumps := [
-		[Vector3(0, 0, 0), 1.9], [Vector3(0.9, -0.3, 0.4), 1.3], [Vector3(-0.8, -0.2, 0.6), 1.25],
-		[Vector3(0.2, 0.7, -0.6), 1.2], [Vector3(-0.5, 0.5, -0.4), 1.1], [Vector3(0.6, 0.2, -0.9), 1.0],
-	]
-	for c in clumps:
-		var m := SphereMesh.new()
-		m.radius = c[1]
-		m.height = c[1] * 1.7
-		m.radial_segments = 14
-		m.rings = 8
-		st.append_from(m, 0, Transform3D(Basis(), c[0]))
-	return st.commit()
+func _collect_meshes(node: Node, parent_xf: Transform3D, out: Array) -> void:
+	var xf := parent_xf
+	if node is Node3D:
+		xf = parent_xf * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh:
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		var aabb := xf * mesh.get_aabb()
+		var center := aabb.get_center()
+		var fix := Transform3D(Basis(), Vector3(-center.x, -aabb.position.y, -center.z))
+		out.append([mesh, fix * xf])
+	for c in node.get_children():
+		_collect_meshes(c, xf, out)
 
 
-## Three stacked cones for a pine tree.
-func _pine_canopy() -> Mesh:
-	var st := SurfaceTool.new()
-	var tiers := [[0.0, 3.2, 2.6], [1.3, 2.6, 2.2], [2.5, 1.9, 1.8]]
-	for t in tiers:
-		var m := CylinderMesh.new()
-		m.top_radius = 0.0
-		m.bottom_radius = t[1] * 0.5
-		m.height = t[2]
-		m.radial_segments = 12
-		st.append_from(m, 0, Transform3D(Basis(), Vector3(0, t[0] - 1.2, 0)))
-	return st.commit()
-
-
-func _low_poly_rock() -> Mesh:
-	var s := SphereMesh.new()
-	s.radial_segments = 7
-	s.rings = 4
-	s.radius = 1.0
-	s.height = 1.6
-	return s
+func _add_model_instances(node_name: String, parts: Array, transforms: Array[Transform3D], view_dist: float) -> void:
+	if transforms.is_empty():
+		return
+	for part in parts:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part[0]
+		mm.instance_count = transforms.size()
+		for k in transforms.size():
+			mm.set_instance_transform(k, transforms[k] * part[1])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = node_name
+		mmi.multimesh = mm
+		mmi.visibility_range_end = view_dist
+		add_child(mmi)
 
 
 func _build_grass() -> void:
