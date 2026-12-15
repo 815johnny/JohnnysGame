@@ -108,6 +108,7 @@ var _weapon_tween: Tween
 var _blade: MeshInstance3D
 var _joints := {} ## placeholder body joints, by name
 var _run_phase := 0.0
+var _rig_base := 0.0 ## resting height of the body pivot above the feet
 
 
 func _ready() -> void:
@@ -337,10 +338,10 @@ func _state_dodge(delta: float) -> void:
 	if _dodge_dir.dot(_forward()) > 0.5:
 		_rig.rotation.x = -TAU * clampf(t, 0.0, 1.0)
 	else:
-		_rig.position.y = sin(clampf(t, 0.0, 1.0) * PI) * 0.35
+		_rig.position.y = _rig_base + sin(clampf(t, 0.0, 1.0) * PI) * 0.35
 	if _state_time >= dodge_time:
 		_rig.rotation.x = 0.0
-		_rig.position.y = 0.0
+		_rig.position.y = _rig_base
 		_set_state(State.MOVE if is_on_floor() else State.AIR)
 
 
@@ -718,7 +719,7 @@ func _animate_run(delta: float, speed: float) -> void:
 	_rig.rotation.x = lerpf(_rig.rotation.x, 0.0, 10.0 * delta)
 	if _joints.is_empty():
 		var t := Time.get_ticks_msec() * 0.001
-		_rig.position.y = absf(sin(t * 12.0)) * 0.12 * clampf(speed / sprint_speed, 0.0, 1.0)
+		_rig.position.y = _rig_base + absf(sin(t * 12.0)) * 0.12 * clampf(speed / sprint_speed, 0.0, 1.0)
 
 
 func _reset_weapon() -> void:
@@ -741,6 +742,7 @@ func _build_placeholder_model() -> void:
 	pivot.position.y = 0.95
 	_model.add_child(pivot)
 	_rig = pivot
+	_rig_base = pivot.position.y
 
 	var tunic := Color(0.19, 0.22, 0.25)
 	var mantle := Color(0.10, 0.10, 0.12)
@@ -847,6 +849,8 @@ func _animate_body(delta: float) -> void:
 	var two_handed := true
 	var arms_free := false
 	var blend := 14.0
+	if state != State.DODGE:
+		_rig.position.y = lerpf(_rig.position.y, _rig_base, clampf(10.0 * delta, 0.0, 1.0))
 
 	match state:
 		State.MOVE:
@@ -868,7 +872,7 @@ func _animate_body(delta: float) -> void:
 					two_handed = false
 					pose["shoulder_l"] = Vector3(-sin(p) * 0.9, 0, -0.15)
 					pose["elbow_l"] = Vector3(1.3, 0, 0)
-				_rig.position.y = absf(sin(p)) * 0.06 * (0.5 + amt)
+				_rig.position.y = _rig_base + absf(sin(p)) * 0.06 * (0.5 + amt)
 			else:
 				# Idle: relaxed guard, slow breathing.
 				var b := sin(t * 1.7)
@@ -879,7 +883,7 @@ func _animate_body(delta: float) -> void:
 				pose["knee_l"] = Vector3(-0.22, 0, 0)
 				pose["knee_r"] = Vector3(-0.12, 0, 0)
 				pose["ponytail"] = Vector3(0.15 + b * 0.03, 0, 0)
-				_rig.position.y = lerpf(_rig.position.y, -0.02 + b * 0.004, 8.0 * delta)
+				_rig.position.y = lerpf(_rig.position.y, _rig_base - 0.02 + b * 0.004, 8.0 * delta)
 		State.AIR:
 			var rising := velocity.y > 0.0
 			pose["thigh_l"] = Vector3(0.9 if rising else 0.4, 0, -0.05)
@@ -930,7 +934,7 @@ func _animate_body(delta: float) -> void:
 			if not two_handed:
 				pose["shoulder_l"] = Vector3(0.5, 0, -0.5)
 				pose["elbow_l"] = Vector3(1.0, 0, 0)
-			_rig.position.y = lerpf(_rig.position.y, -0.08, 12.0 * delta)
+			_rig.position.y = lerpf(_rig.position.y, _rig_base - 0.08, 12.0 * delta)
 		State.SLAM:
 			pose["thigh_l"] = Vector3(1.4, 0, 0)
 			pose["thigh_r"] = Vector3(1.2, 0, 0)
