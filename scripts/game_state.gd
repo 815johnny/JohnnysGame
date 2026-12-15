@@ -30,6 +30,12 @@ const ABILITIES := {
 		"how": "Ki blasts now explode and hit everything nearby. Press Heavy Attack in midair to slam down with a Ki shockwave.",
 		"color": Color(0.70, 0.55, 1.0),
 	},
+	"shadow_armor": {
+		"item": "Shadow Clan Armor",
+		"move": "Shadow Armor",
+		"how": "You now wear your clan's black lacquered armor. You take 35% less damage.",
+		"color": Color(0.55, 0.55, 0.62),
+	},
 }
 
 ## Text shown for each relic in the inventory.
@@ -37,6 +43,7 @@ const ITEM_LORE := {
 	"glide": "A wing panel torn from a downed cargo hauler. Light enough to carry, strong enough to ride the wind.",
 	"ki_blade": "A clan relic etched with the first form of the blade. It teaches the hand to pour Ki into steel.",
 	"ki_burst": "A cracked sigil that still hums. It teaches Ki to break apart on impact and scatter its force.",
+	"shadow_armor": "Black lacquered plates laced with dark cord, left at a forgotten shrine by those who came before. It still fits like it was made for you.",
 }
 const SHIP_PARTS_NEEDED := 5
 

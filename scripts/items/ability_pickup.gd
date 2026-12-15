@@ -31,6 +31,17 @@ func _ready() -> void:
 	if ability_id == "glide":
 		var f := Toon.shape(_visual, "prism", Vector3(0.9, 0.3, 0.5), color, Vector3.ZERO, 0.02)
 		f.rotation.x = -0.4
+	elif ability_id == "shadow_armor":
+		# A small black cuirass with shoulder plates, resting on a stone plinth.
+		for i in 5:
+			var ring := Toon.shape(_visual, "cylinder", Vector3(0.5 - i * 0.02, 0.09, 0.52 - i * 0.02),
+					Color(0.04, 0.04, 0.045), Vector3(0, 0.18 - i * 0.085, 0), 0.0)
+			ring.scale.z = 0.72
+		for side in [-1.0, 1.0]:
+			var sode := Toon.shape(_visual, "box", Vector3(0.24, 0.03, 0.3), Color(0.04, 0.04, 0.045),
+					Vector3(0.33 * side, 0.2, 0), 0.0)
+			sode.rotation.z = -0.5 * side
+		Toon.shape(self, "box", Vector3(1.0, 0.45, 0.8), Color(0.35, 0.33, 0.3), Vector3(0, 0.22, 0), 0.0)
 	else:
 		var gem := Toon.shape(_visual, "sphere", Vector3(0.55, 0.55, 0), color, Vector3.ZERO, 0.02)
 		var low := SphereMesh.new() # chunky, gem-like

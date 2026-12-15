@@ -33,6 +33,8 @@ var skeleton: Skeleton3D
 var katana: Node3D
 var blade: MeshInstance3D
 var current := ""
+var armor: SamuraiArmor
+var _clothes: Array[StandardMaterial3D] = []
 
 
 ## Loads the model. Returns false when the model file is missing, so the
@@ -123,7 +125,19 @@ func _polish_materials(scene: Node) -> void:
 			pass
 		else:
 			mat.roughness = 0.88 # clothes and boots
+			_clothes.append(mat)
 		mesh.set_surface_override_material(0, mat)
+
+
+## Puts the Shadow Clan Armor on (or takes it off). His clothes underneath
+## turn black to match.
+func wear_armor(on: bool) -> void:
+	if on and armor == null:
+		armor = SamuraiArmor.build(skeleton)
+	if armor:
+		armor.set_shown(on)
+	for mat in _clothes:
+		mat.albedo_color = Color(0.22, 0.22, 0.24) if on else Color.WHITE
 
 
 func _bone_attachment(bone: String) -> BoneAttachment3D:

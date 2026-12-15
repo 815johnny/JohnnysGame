@@ -61,6 +61,7 @@ const ATTACKS := {
 			"from": Vector3(0.3, 2.6, 0.0), "to": Vector3(0.0, -3.0, 0.0)},
 }
 const KI_BLADE_BONUS := 1.5
+const ARMOR_DAMAGE_TAKEN := 0.65 ## damage multiplier while wearing the Shadow Clan Armor
 const KI_COLOR := Color(0.45, 0.9, 1.0)
 const SLAM_DAMAGE := 35.0
 const SLAM_RADIUS := 4.5
@@ -158,6 +159,7 @@ func _ready() -> void:
 			_rig.name = "UnusedRig"
 			_hero.add_child(_rig)
 			_blade = _hero.blade
+			_hero.wear_armor(GameState.has_ability("shadow_armor"))
 		else:
 			_hero.free()
 			_hero = null
@@ -546,6 +548,8 @@ func try_perfect_dodge() -> bool:
 func take_hit(damage: float, push: Vector3) -> void:
 	if state == State.DEAD or _invulnerable > 0.0:
 		return
+	if GameState.has_ability("shadow_armor"):
+		damage *= ARMOR_DAMAGE_TAKEN
 	health = maxf(0.0, health - damage)
 	health_changed.emit(health, max_health)
 	_shake = 0.3
@@ -1102,6 +1106,8 @@ func _build_lock_marker() -> void:
 
 
 func _on_ability_unlocked(id: String) -> void:
+	if id == "shadow_armor" and _hero:
+		_hero.wear_armor(true)
 	if id == "ki_blade" and _blade:
 		var mat: ShaderMaterial = _blade.material_override
 		mat.set_shader_parameter("glow_color", KI_COLOR * 0.8)

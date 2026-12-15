@@ -13,6 +13,7 @@ const SKILLS := [
 	["Glide", "Ride the wind from high places. Jump again in midair.", "Space / A (midair)", "glide", Color(0.8, 0.85, 0.9)],
 	["Ki Blade", "Your katana is charged with Ki: +50% damage and Ki waves on heavy attacks.", "Passive", "ki_blade", Color(0.45, 0.9, 1.0)],
 	["Ki Burst", "Ki blasts explode on impact; slam down from midair with a shockwave.", "Right click / Y (midair)", "ki_burst", Color(0.7, 0.55, 1.0)],
+	["Shadow Armor", "Your clan's black lacquered armor. You take 35% less damage.", "Passive", "shadow_armor", Color(0.55, 0.55, 0.62)],
 ]
 
 var player: Player
@@ -266,7 +267,7 @@ func _fill_stats() -> void:
 		["Ki", "%d / %d" % [player.ki, player.max_ki], player.ki / player.max_ki, Color(0.35, 0.8, 0.95)],
 		["Attack", "%d" % atk, -1.0, null],
 		["Ki Power", "%d" % ki_power, -1.0, null],
-		["Defense", "%d" % 5, -1.0, null],
+		["Defense", "%d" % (14 if GameState.has_ability("shadow_armor") else 5), -1.0, null],
 		["Speed", "%.1f m/s  (sprint %.1f)" % [player.run_speed, player.sprint_speed], -1.0, null],
 		["Droids Defeated", "%d" % GameState.droids_defeated, -1.0, null],
 		["Relics Found", "%d / %d" % [GameState.items.size(), GameState.ABILITIES.size()], -1.0, null],

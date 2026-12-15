@@ -29,6 +29,7 @@ const PICKUPS := [
 	["glide", 55, -55],
 	["ki_blade", 46, 47],
 	["ki_burst", -8, -42],
+	["shadow_armor", -60, 0],
 ]
 
 @onready var terrain: Terrain = $Terrain
