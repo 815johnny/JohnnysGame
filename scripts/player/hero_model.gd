@@ -27,6 +27,15 @@ const DETERMINED := {
 	"mouthPressLeft": 0.45, "mouthPressRight": 0.45,
 	"mouthFrownLeft": 0.12, "mouthFrownRight": 0.12,
 }
+## His usual look: intense low brows, sharp narrowed eyes and a confident
+## half smirk.
+const SMIRK := {
+	"browDownLeft": 0.65, "browDownRight": 0.65,
+	"eyeSquintLeft": 0.4, "eyeSquintRight": 0.4,
+	"cheekSquintLeft": 0.25, "cheekSquintRight": 0.05,
+	"mouthSmileLeft": 0.45, "mouthSmileRight": 0.12,
+	"mouthPressLeft": 0.1, "mouthPressRight": 0.25,
+}
 
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
@@ -60,7 +69,8 @@ func setup() -> bool:
 		if anim.has_animation(anim_name):
 			anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	_polish_materials(scene)
-	set_expression(DETERMINED)
+	set_expression(SMIRK)
+	_add_hair_and_scar()
 	_add_katana()
 	play("Idle", 0.0)
 	return true
@@ -145,6 +155,30 @@ func _bone_attachment(bone: String) -> BoneAttachment3D:
 	att.bone_name = bone
 	skeleton.add_child(att)
 	return att
+
+
+func _add_hair_and_scar() -> void:
+	# The model's own short hair stays underneath as a base.
+	var head := _bone_attachment(HEAD_BONE)
+	SpikyHair.build(head)
+	# A small crossed scar on his left cheek.
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for t in 48:
+		for w in 3:
+			var a := 8 + t
+			img.set_pixel(a, 10 + int(t * 0.9) + w - 1, Color(0.5, 0.13, 0.11, 1.0))
+			if t > 14 and t < 40:
+				img.set_pixel(a, 52 - int(t * 0.8) + w - 1, Color(0.5, 0.13, 0.11, 0.9))
+	var scar := Decal.new()
+	scar.name = "Scar"
+	scar.texture_albedo = ImageTexture.create_from_image(img)
+	scar.size = Vector3(0.04, 0.12, 0.04) # projected straight back onto the cheek
+	scar.position = Vector3(0.058, 0.005, 0.1)
+	scar.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	scar.upper_fade = 0.0
+	scar.lower_fade = 0.0
+	head.add_child(scar)
 
 
 func _add_katana() -> void:

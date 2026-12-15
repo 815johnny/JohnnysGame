@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7volju0ynxvt"
-path="res://.godot/imported/hero_faydaen_hair_1.png-ac1265405e4521806f287e8779c08ef6.ctex"
+uid="uid://hwae2qs4wxlo"
+path="res://.godot/imported/hero_eyebrow012.png-a655a911d3b6554ff3d5692dba3cb080.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "5cb7d74a950fef3ca0a5a33329133664"
+"md5": "8537e6ea37d6794df6df948127531bfb"
 }
 
 [deps]
 
-source_file="res://assets/characters/hero_faydaen_hair_1.png"
-dest_files=["res://.godot/imported/hero_faydaen_hair_1.png-ac1265405e4521806f287e8779c08ef6.ctex"]
+source_file="res://assets/characters/hero_eyebrow012.png"
+dest_files=["res://.godot/imported/hero_eyebrow012.png-a655a911d3b6554ff3d5692dba3cb080.ctex"]
 
 [params]
 

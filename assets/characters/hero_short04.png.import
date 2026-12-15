@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cj78lumou4iha"
-path="res://.godot/imported/hero_eyebrow002.png-ee672a2e001b58de318629768adc5db5.ctex"
+uid="uid://dwrwqwsblyr5y"
+path="res://.godot/imported/hero_short04.png-7a1e69e9f8b1a6fc89a1625fb8b59035.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "c420f234af24697478536692ee1b59bf"
+"md5": "c8a8ce22a962df69aef9584a5fab2c38"
 }
 
 [deps]
 
-source_file="res://assets/characters/hero_eyebrow002.png"
-dest_files=["res://.godot/imported/hero_eyebrow002.png-ee672a2e001b58de318629768adc5db5.ctex"]
+source_file="res://assets/characters/hero_short04.png"
+dest_files=["res://.godot/imported/hero_short04.png-7a1e69e9f8b1a6fc89a1625fb8b59035.ctex"]
 
 [params]
 
