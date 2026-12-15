@@ -13,8 +13,14 @@ released under **CC0** (public domain). No attribution is required, but thank yo
 
 ## Hero body and animations
 
-The hero's body and animations are the free (CC0) **Universal Animation Library** by
+The hero's body (`assets/characters/hero.glb`) was made with the open-source
+[VRM Avatar Maker](https://github.com/ffunch/vrm-avatar-maker) from CC0 MakeHuman community assets:
+base body and eyebrows (MakeHuman team), viking tunic (Rehman Polanski), cargo trousers
+(Cortu Johnstone), ankle boots (MRT) and long loose hair (author unknown, CC0).
+The choices are saved in `assets/characters/hero_recipe.json`.
+
+His animations are the free (CC0) **Universal Animation Library** by
 [Quaternius](https://quaternius.com/packs/universalanimationlibrary.html), from the glTF copy at
 github.com/J-Ponzo/gltf-universal-animation-library.
 
-Everything else (code, shaders, the hero's hair and katana, droids, ship and ruins) was made for this game.
+Everything else (code, shaders, the katana, droids, ship and ruins) was made for this game.
