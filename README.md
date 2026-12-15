@@ -11,8 +11,9 @@ on a dump world where the galactic federation threw away its failed droid experi
 To escape, he has to survive, defeat the droid bosses and take their parts to rebuild his ship,
 and one day restore order to the universe.
 
-This is the first playable prototype. The hero, droids and items are placeholder shapes for now,
-built so real models can be swapped in later.
+This is the first playable prototype. The hero is a rigged 3D body with motion-captured
+animations (idle, walk, run, sprint, roll, sword slashes, Ki cast, hit and death). The droids and
+items are still simple shapes, built so real models can be swapped in later.
 
 ## How to play it (step by step)
 
@@ -105,7 +106,9 @@ open a scene, click a node, and edit the values in the **Inspector** panel on th
 
 ### Swapping in real models later
 
-The hero and droids are made of simple shapes built in code (with joints, animated in code). To use a real model, open
+The hero's body comes from `assets/characters/ual_mannequin.glb` and is driven by
+`scripts/player/hero_model.gd`: change `MODEL_PATH` there to use another model with the same
+skeleton. The droids are made of simple shapes built in code (with joints, animated in code). To use a real model, open
 `scenes/player.tscn` (or `scenes/enemy.tscn`), add your model as a child node named **`Model`**,
 and give the hero's model a child named **`WeaponPivot`** where the weapon should be.
 The scripts will use your model instead of the placeholder.

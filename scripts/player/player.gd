@@ -2,10 +2,9 @@ class_name Player
 extends CharacterBody3D
 ## The hero: movement, camera, stamina, Ki, combat and lock-on.
 ##
-## The hero's look is a placeholder made of simple shapes, built in
-## _build_placeholder_model(). To use a real model later, add it to the
-## player scene as a child node named "Model" with a child named
-## "WeaponPivot" (where the weapon sits) and the script will use yours instead.
+## The hero's body is a rigged 3D model with motion-captured animations
+## (see hero_model.gd). If that model file is missing, a simple placeholder
+## body made of shapes is built instead (_build_placeholder_model()).
 
 signal health_changed(current: float, maximum: float)
 signal stamina_changed(current: float, maximum: float, exhausted: bool)
@@ -109,6 +108,18 @@ var _blade: MeshInstance3D
 var _joints := {} ## placeholder body joints, by name
 var _run_phase := 0.0
 var _rig_base := 0.0 ## resting height of the body pivot above the feet
+var _hero: HeroModel ## the real 3D body, when its model file is present
+var _cast_time := 0.0 ## time left on the Ki blast throwing animation
+
+## How each attack plays on the real body: which animation, where in it to
+## start (seconds), and when in it the blow lands (seconds). Its speed is set
+## so the blow lands exactly when the attack hits.
+const HERO_ATTACKS := {
+	"light_1": {"anim": "Sword_Attack", "from": 0.2, "impact": 0.4},
+	"light_2": {"anim": "Punch_Cross", "from": 0.02, "impact": 0.2},
+	"light_3": {"anim": "Sword_Attack", "from": 0.08, "impact": 0.4},
+	"heavy": {"anim": "Sword_Attack", "from": 0.0, "impact": 0.4},
+}
 
 
 func _ready() -> void:
@@ -136,7 +147,21 @@ func _ready() -> void:
 		_rig = _model
 		_weapon = _model.get_node_or_null("WeaponPivot")
 	else:
-		_build_placeholder_model()
+		_hero = HeroModel.new()
+		_hero.name = "Model"
+		add_child(_hero)
+		if _hero.setup():
+			_model = _hero
+			# The code-driven body tilts and bobs go to this unseen node: the
+			# real body moves with its own animations instead.
+			_rig = Node3D.new()
+			_rig.name = "UnusedRig"
+			_hero.add_child(_rig)
+			_blade = _hero.blade
+		else:
+			_hero.free()
+			_hero = null
+			_build_placeholder_model()
 	if _weapon:
 		_weapon.rotation = WEAPON_IDLE
 	_build_glider()
@@ -192,7 +217,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_animate_body(delta)
+	if _hero:
+		_animate_hero(delta)
+	else:
+		_animate_body(delta)
 	_update_camera(delta)
 	_update_lock(delta)
 
@@ -202,6 +230,8 @@ func _set_state(s: State) -> void:
 		_glider.visible = false
 	state = s
 	_state_time = 0.0
+	if _hero:
+		_hero_state_started(s)
 
 
 func _apply_gravity(delta: float) -> void:
@@ -614,6 +644,9 @@ func _fire_ki_blast() -> void:
 			dir = dir.normalized()
 	_face(Vector3(dir.x, 0, dir.z), 1.0, 100.0)
 	_spawn_ki(dir, ki_blast_damage, 0.35, false)
+	if _hero and state == State.MOVE:
+		_hero.restart("Spell_Simple_Shoot", 0.06, 1.4)
+		_cast_time = 0.35
 
 
 func _spawn_ki(dir: Vector3, damage: float, blast_size: float, pierce: bool) -> void:
@@ -1074,3 +1107,46 @@ func _on_ability_unlocked(id: String) -> void:
 		mat.set_shader_parameter("glow_color", KI_COLOR * 0.8)
 	Toon.set_flash(_model, 0.7, Color(1.0, 0.95, 0.6))
 	get_tree().create_timer(0.3).timeout.connect(func(): Toon.set_flash(_model, 0.0))
+
+
+# ---------------------------------------------------------------- real body animation
+## Picks the right animation for a state the moment the hero enters it.
+func _hero_state_started(s: State) -> void:
+	_cast_time = 0.0
+	match s:
+		State.DODGE:
+			_hero.restart("Roll", 0.05, 1.15 / dodge_time, 0.05)
+		State.ATTACK:
+			var a: Dictionary = ATTACKS[_attack_name]
+			var h: Dictionary = HERO_ATTACKS[_attack_name]
+			var speed: float = (h["impact"] - h["from"]) / maxf(a["windup"], 0.05)
+			_hero.restart(h["anim"], 0.06, clampf(speed, 0.6, 3.5), h["from"])
+		State.SLAM:
+			_hero.restart("Sword_Attack", 0.08, 0.9, 0.1)
+		State.HURT:
+			_hero.restart("Hit_Chest", 0.05, 1.0)
+		State.DEAD:
+			_hero.restart("Death01", 0.1, 1.2)
+		State.AIR:
+			_hero.play("Jump", 0.2, 1.0)
+		State.GLIDE:
+			_hero.play("Jump", 0.3, 0.3)
+
+
+## Keeps the movement animations in step with how fast the hero is going.
+func _animate_hero(delta: float) -> void:
+	_hero.katana.visible = state != State.GLIDE
+	if state != State.MOVE:
+		return
+	if _cast_time > 0.0:
+		_cast_time -= delta
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if speed < 0.5:
+		_hero.play("Sword_Idle" if lock_target else "Idle", 0.25)
+	elif speed < 2.5:
+		_hero.play("Walk", 0.2, clampf(speed / 1.5, 0.6, 1.6))
+	elif speed < run_speed + 0.5:
+		_hero.play("Jog_Fwd", 0.2, clampf(speed / 4.5, 0.7, 1.6))
+	else:
+		_hero.play("Sprint", 0.2, clampf(speed / 7.5, 0.8, 1.5))

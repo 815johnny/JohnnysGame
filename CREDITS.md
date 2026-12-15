@@ -11,4 +11,10 @@ released under **CC0** (public domain). No attribution is required, but thank yo
 | qwantani_late_afternoon_puresky | Sky |
 | jacaranda_tree, dead_tree_trunk_02, shrub_04, tree_stump_01, rock_07, rock_moss_set_01 | Trees, shrubs and rocks (the jacaranda was simplified to keep the game fast) |
 
-Everything else (code, shaders, the hero, droids, ship and ruins) was made for this game.
+## Hero body and animations
+
+The hero's body and animations are the free (CC0) **Universal Animation Library** by
+[Quaternius](https://quaternius.com/packs/universalanimationlibrary.html), from the glTF copy at
+github.com/J-Ponzo/gltf-universal-animation-library.
+
+Everything else (code, shaders, the hero's hair and katana, droids, ship and ruins) was made for this game.
