@@ -1,0 +1,371 @@
+class_name Terrain
+extends Node3D
+## Builds the open world: rolling hills, a lake, a tall lookout peak,
+## mountains around the edges, trees, rocks, grass and an old stone ring.
+##
+## Everything is generated from numbers when the game starts, so you can
+## change the look of the whole map by tweaking the settings below
+## (select the "Terrain" node in the main scene and edit them in the Inspector).
+
+@export var map_seed := 7
+## Width of the map in meters. The map goes from -size/2 to +size/2.
+@export var size := 320
+@export var water_level := 0.0
+@export var hill_height := 14.0
+@export var tree_count := 260
+@export var rock_count := 90
+@export var grass_blades := 45000
+@export var grass_radius := 95.0
+
+## Where the tall hill you can glide from is (x, z).
+const PEAK := Vector2(55, -55)
+const PEAK_RADIUS := 70.0
+const PEAK_HEIGHT := 32.0
+
+const TERRAIN_SHADER := preload("res://shaders/terrain_toon.gdshader")
+const WATER_SHADER := preload("res://shaders/water.gdshader")
+const GRASS_SHADER := preload("res://shaders/grass.gdshader")
+
+var _n := 0 # vertices per side
+var _half := 0
+var _heights := PackedFloat32Array()
+var _noise := FastNoiseLite.new()
+var _detail := FastNoiseLite.new()
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	generate()
+
+
+func generate() -> void:
+	_rng.seed = map_seed
+	_noise.seed = map_seed
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_noise.fractal_octaves = 4
+	_noise.frequency = 0.006
+	_detail.seed = map_seed + 1
+	_detail.frequency = 0.05
+
+	_half = size / 2
+	_n = size + 1
+	_heights.resize(_n * _n)
+	for j in _n:
+		for i in _n:
+			_heights[j * _n + i] = _height_formula(float(i - _half), float(j - _half))
+
+	_build_ground()
+	_build_water()
+	_build_ruins()
+	_scatter_trees_and_rocks()
+	_build_grass()
+
+
+## Ground height at any (x, z) point in the world.
+func get_height(x: float, z: float) -> float:
+	var fx := clampf(x + _half, 0.0, _n - 1.001)
+	var fz := clampf(z + _half, 0.0, _n - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var tx := fx - i
+	var tz := fz - j
+	var h00 := _heights[j * _n + i]
+	var h10 := _heights[j * _n + i + 1]
+	var h01 := _heights[(j + 1) * _n + i]
+	var h11 := _heights[(j + 1) * _n + i + 1]
+	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+
+## A point on the ground, lifted by `lift` meters.
+func ground_point(x: float, z: float, lift: float = 0.0) -> Vector3:
+	return Vector3(x, get_height(x, z) + lift, z)
+
+
+func get_normal(x: float, z: float) -> Vector3:
+	var dx := get_height(x - 1.0, z) - get_height(x + 1.0, z)
+	var dz := get_height(x, z - 1.0) - get_height(x, z + 1.0)
+	return Vector3(dx, 2.0, dz).normalized()
+
+
+func _height_formula(x: float, z: float) -> float:
+	var h := _noise.get_noise_2d(x, z) * hill_height + 3.0
+	h += _detail.get_noise_2d(x, z) * 0.8
+	# A calm meadow where the hero starts.
+	var d := Vector2(x, z).length()
+	h = lerpf(4.0, h, smoothstep(14.0, 45.0, d))
+	# The lookout peak.
+	var r := Vector2(x, z).distance_to(PEAK) / PEAK_RADIUS
+	if r < 1.0:
+		h += PEAK_HEIGHT * (0.5 + 0.5 * cos(PI * r))
+	# Mountains around the edge keep the hero inside the map.
+	var edge := maxf(absf(x), absf(z))
+	h += pow(smoothstep(_half * 0.7, float(_half), edge), 2.0) * 50.0
+	return h
+
+
+func _build_ground() -> void:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	verts.resize(_n * _n)
+	normals.resize(_n * _n)
+	for j in _n:
+		for i in _n:
+			var x := float(i - _half)
+			var z := float(j - _half)
+			var h := _heights[j * _n + i]
+			verts[j * _n + i] = Vector3(x, h, z)
+			var hl := _heights[j * _n + maxi(i - 1, 0)]
+			var hr := _heights[j * _n + mini(i + 1, _n - 1)]
+			var hd := _heights[maxi(j - 1, 0) * _n + i]
+			var hu := _heights[mini(j + 1, _n - 1) * _n + i]
+			normals[j * _n + i] = Vector3(hl - hr, 2.0, hd - hu).normalized()
+	for j in _n - 1:
+		for i in _n - 1:
+			var a := j * _n + i
+			var b := a + 1
+			var c := a + _n
+			var d := c + 1
+			indices.append_array([a, b, c, b, d, c])
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var mat := ShaderMaterial.new()
+	mat.shader = TERRAIN_SHADER
+	mat.set_shader_parameter("water_level", water_level)
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground"
+	mi.mesh = mesh
+	mi.material_override = mat
+	add_child(mi)
+
+	var body := StaticBody3D.new()
+	body.name = "GroundCollision"
+	body.collision_layer = 1
+	var shape := HeightMapShape3D.new()
+	shape.map_width = _n
+	shape.map_depth = _n
+	shape.map_data = _heights
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+
+func _build_water() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(size, size)
+	plane.subdivide_width = 64
+	plane.subdivide_depth = 64
+	var mat := ShaderMaterial.new()
+	mat.shader = WATER_SHADER
+	var mi := MeshInstance3D.new()
+	mi.name = "Water"
+	mi.mesh = plane
+	mi.material_override = mat
+	mi.position.y = water_level
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## A ring of old stone pillars around the starting meadow.
+func _build_ruins() -> void:
+	var ruins := StaticBody3D.new()
+	ruins.name = "StoneRing"
+	add_child(ruins)
+	var stone := Color(0.78, 0.74, 0.68)
+	var count := 8
+	for k in count:
+		var ang := TAU * k / count
+		var p := Vector3(cos(ang) * 11.0, 0.0, sin(ang) * 11.0)
+		var height := 4.5 if k % 3 != 1 else 2.2 # some pillars are broken
+		p.y = get_height(p.x, p.z) + height * 0.5 - 0.3
+		var pillar := Toon.shape(ruins, "box", Vector3(1.2, height, 1.2), stone, p, 0.04)
+		pillar.rotation.y = ang
+		var cap := Toon.shape(ruins, "box", Vector3(1.6, 0.4, 1.6), stone.darkened(0.1),
+				p + Vector3(0, height * 0.5 + 0.2, 0), 0.04)
+		cap.rotation.y = ang
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.4, height + 0.4, 1.4)
+		cs.shape = box
+		cs.position = p + Vector3(0, 0.2, 0)
+		cs.rotation.y = ang
+		ruins.add_child(cs)
+
+
+func _scatter_trees_and_rocks() -> void:
+	var colliders := StaticBody3D.new()
+	colliders.name = "TreeAndRockCollision"
+	add_child(colliders)
+
+	var trunk_xf: Array[Transform3D] = []
+	var round_xf: Array[Transform3D] = []
+	var round_col: Array[Color] = []
+	var pine_xf: Array[Transform3D] = []
+	var pine_col: Array[Color] = []
+	var rock_xf: Array[Transform3D] = []
+
+	var placed := 0
+	var tries := 0
+	while placed < tree_count and tries < tree_count * 20:
+		tries += 1
+		var x := _rng.randf_range(-_half * 0.85, _half * 0.85)
+		var z := _rng.randf_range(-_half * 0.85, _half * 0.85)
+		var h := get_height(x, z)
+		if h < water_level + 1.2 or get_normal(x, z).y < 0.88 or Vector2(x, z).length() < 18.0:
+			continue
+		# Trees grow in loose forests.
+		if _noise.get_noise_2d(x * 3.0 + 500.0, z * 3.0) < -0.05:
+			continue
+		var s := _rng.randf_range(0.8, 1.5)
+		var base := Vector3(x, h, z)
+		var rot := Basis(Vector3.UP, _rng.randf() * TAU)
+		trunk_xf.append(Transform3D(rot.scaled(Vector3(s, s, s)), base + Vector3(0, 1.2 * s, 0)))
+		var green := Color(0.28, 0.55, 0.30).lerp(Color(0.45, 0.70, 0.32), _rng.randf())
+		if h > 18.0 or _rng.randf() < 0.35:
+			pine_xf.append(Transform3D(rot.scaled(Vector3(s, s, s)), base + Vector3(0, 3.6 * s, 0)))
+			pine_col.append(green.darkened(0.15))
+		else:
+			round_xf.append(Transform3D(rot.scaled(Vector3(s, s * 0.9, s)), base + Vector3(0, 3.4 * s, 0)))
+			round_col.append(green)
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.35 * s
+		cyl.height = 3.0 * s
+		cs.shape = cyl
+		cs.position = base + Vector3(0, 1.5 * s, 0)
+		colliders.add_child(cs)
+		placed += 1
+
+	for k in rock_count:
+		var x := _rng.randf_range(-_half * 0.85, _half * 0.85)
+		var z := _rng.randf_range(-_half * 0.85, _half * 0.85)
+		if Vector2(x, z).length() < 16.0:
+			continue
+		var h := get_height(x, z)
+		var s := _rng.randf_range(0.6, 2.2)
+		var basis := Basis.from_euler(Vector3(_rng.randf() * 0.4, _rng.randf() * TAU, _rng.randf() * 0.4))
+		rock_xf.append(Transform3D(basis.scaled(Vector3(s * 1.3, s * 0.8, s)), Vector3(x, h + 0.2 * s, z)))
+		if s > 1.2:
+			var cs := CollisionShape3D.new()
+			var sph := SphereShape3D.new()
+			sph.radius = s * 0.8
+			cs.shape = sph
+			cs.position = Vector3(x, h + 0.1 * s, z)
+			colliders.add_child(cs)
+
+	_add_multimesh("Trunks", Toon.make_mesh("cylinder", Vector3(0.45, 2.4, 0.65)),
+			Color(0.50, 0.36, 0.26), trunk_xf, [])
+	_add_multimesh("RoundTreeTops", Toon.make_mesh("sphere", Vector3(3.6, 3.4, 3.6)),
+			Color.WHITE, round_xf, round_col)
+	_add_multimesh("PineTreeTops", Toon.make_mesh("cone", Vector3(3.0, 4.8, 3.0)),
+			Color.WHITE, pine_xf, pine_col)
+	_add_multimesh("Rocks", _low_poly_rock(), Color(0.62, 0.60, 0.60), rock_xf, [])
+
+
+func _add_multimesh(node_name: String, mesh: Mesh, color: Color,
+		transforms: Array[Transform3D], colors: Array[Color]) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for k in transforms.size():
+		mm.set_instance_transform(k, transforms[k])
+		if mm.use_colors:
+			mm.set_instance_color(k, colors[k])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = Toon.material(color, 0.05)
+	add_child(mmi)
+
+
+func _low_poly_rock() -> Mesh:
+	var s := SphereMesh.new()
+	s.radial_segments = 7
+	s.rings = 4
+	s.radius = 1.0
+	s.height = 1.6
+	return s
+
+
+func _build_grass() -> void:
+	var blade := _blade_mesh()
+	var mat := ShaderMaterial.new()
+	mat.shader = GRASS_SHADER
+	var chunk := 24.0
+	var cells := {}
+	var placed := 0
+	var tries := 0
+	while placed < grass_blades and tries < grass_blades * 3:
+		tries += 1
+		var ang := _rng.randf() * TAU
+		var dist := sqrt(_rng.randf()) * grass_radius
+		var x := cos(ang) * dist
+		var z := sin(ang) * dist
+		var h := get_height(x, z)
+		if h < water_level + 1.0 or get_normal(x, z).y < 0.9:
+			continue
+		if _noise.get_noise_2d(x * 4.0, z * 4.0 + 900.0) < -0.25:
+			continue # leave some bare patches
+		var key := Vector2i(floori(x / chunk), floori(z / chunk))
+		if not cells.has(key):
+			cells[key] = []
+		var s := _rng.randf_range(0.6, 1.3)
+		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.8, 1.4), s))
+		cells[key].append(Transform3D(basis, Vector3(x, h - 0.05, z)))
+		placed += 1
+
+	var grass_root := Node3D.new()
+	grass_root.name = "Grass"
+	add_child(grass_root)
+	for key in cells:
+		var list: Array = cells[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = blade
+		mm.instance_count = list.size()
+		for k in list.size():
+			mm.set_instance_transform(k, list[k])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 70.0
+		mmi.visibility_range_end_margin = 10.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		grass_root.add_child(mmi)
+
+
+## Two crossed triangles: a cheap grass blade.
+func _blade_mesh() -> ArrayMesh:
+	var w := 0.05
+	var hgt := 0.45
+	var verts := PackedVector3Array([
+		Vector3(-w, 0, 0), Vector3(w, 0, 0), Vector3(0, hgt, 0),
+		Vector3(0, 0, -w), Vector3(0, 0, w), Vector3(0, hgt, 0),
+	])
+	var uvs := PackedVector2Array([
+		Vector2(0, 0), Vector2(1, 0), Vector2(0.5, 1),
+		Vector2(0, 0), Vector2(1, 0), Vector2(0.5, 1),
+	])
+	var normals := PackedVector3Array()
+	for k in 6:
+		normals.append(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

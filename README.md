@@ -1,0 +1,87 @@
+# Johnny's Game
+
+An original open world action adventure, made with **Godot 4**.
+Simple, readable moves, deep combat, and items you find in the world that teach you new powers.
+Everything is toon-shaded (cel-shaded) with soft colors, ink outlines and a painterly sky.
+
+This is the first playable prototype. The hero, enemies and items are placeholder shapes for now,
+so the story and character designs can be swapped in later.
+
+## How to play it (step by step)
+
+1. **Install Godot 4.5** (the free "Standard" version, not .NET) from <https://godotengine.org/download>.
+   On Windows and Mac it's a single program: unzip it and double-click it. No installer needed.
+2. **Get this project onto your computer.** On the GitHub page for this repository, click the green
+   **Code** button, then **Download ZIP**. Unzip it somewhere easy to find, like your Desktop.
+3. **Open Godot.** The Project Manager window appears.
+4. Click **Import** (top left), browse to the unzipped folder, select the file **`project.godot`**,
+   and click **Import & Edit** (or **Open**).
+5. The first time, Godot takes a few seconds to prepare the files. When the editor finishes loading,
+   press **F5** (or click the ▶ **Run Project** button at the top right).
+6. Play! Press **Esc** to free your mouse, and close the game window to stop.
+
+## Controls
+
+| Action | Keyboard & mouse | Controller |
+|---|---|---|
+| Move | W A S D | Left stick |
+| Camera | Mouse | Right stick |
+| Sprint (uses stamina) | Hold Shift | Hold RB |
+| Jump | Space | A |
+| Dodge (uses stamina) | Q | B |
+| Light attack (3-hit combo) | Left click | X |
+| Heavy attack | Right click | Y |
+| Lock on to an enemy | Tab | LB |
+| Show / hide controls | H | Back / Select |
+| Free the mouse | Esc | |
+
+You can change any of these in Godot under **Project > Project Settings > Input Map**.
+
+## What's in this prototype
+
+- **An open valley to explore**: rolling hills, two lakes with shore foam, forests, a ring of old
+  stone pillars where you start, a tall hill, and mountains around the edge.
+- **Toon look**: cel-shaded lighting with a cool blue shadow tone, ink outlines, swaying grass,
+  drifting cartoon clouds and a soft haze on distant hills.
+- **Basic moves**: run, sprint, jump, dodge roll (or a backstep / side hop when locked on).
+- **Combat**:
+  - 3-hit light combo, a slow heavy attack that breaks through tough enemies' guard.
+  - Lock-on keeps the camera on your target and makes you strafe around it.
+  - Enemies glow orange before they strike. **Dodge right as they lunge** for a *perfect dodge*:
+    the world slows down for a few seconds (Focus Time) and your hits do 50% more damage.
+  - Small enemies stagger from any hit; the big brute only staggers from heavy hits.
+- **Items unlock powers**: look for the tall **beams of light**.
+  - **Gale Feather** (on top of the tall hill): unlocks **Glide**. Press Jump again in midair.
+  - **Ember Core** (guarded by the Stonehide Brute): unlocks **Ground Slam**. Press Heavy Attack in midair.
+- Health, stamina (run out and you must wait for it to refill), respawning enemies, and you get
+  sent back to dry land if you fall into deep water.
+
+## Where things live (for when you want to change stuff)
+
+| What | File |
+|---|---|
+| Hero movement, combat, camera | `scripts/player/player.gd` |
+| Enemy behavior and the two enemy types | `scripts/enemies/enemy.gd` |
+| List of powers that items unlock | `scripts/game_state.gd` (`ABILITIES`) |
+| Where the hero, enemies and items are placed; sky and sun | `scripts/main.gd` |
+| The map (hills, lakes, trees, grass) | `scripts/world/terrain.gd` |
+| The toon look | `shaders/` (`toon`, `terrain_toon`, `sky`, `water`, `grass`) |
+| On-screen info | `scripts/ui/hud.gd` |
+
+Most numbers (speeds, damage, stamina costs, tree count, etc.) can also be changed without code:
+open a scene, click a node, and edit the values in the **Inspector** panel on the right.
+
+### Swapping in real models later
+
+The hero and enemies are made of simple shapes built in code. To use a real model, open
+`scenes/player.tscn` (or `scenes/enemy.tscn`), add your model as a child node named **`Model`**,
+and give the hero's model a child named **`WeaponPivot`** where the weapon should be.
+The scripts will use your model instead of the placeholder.
+Use `Toon.material(color)` (in `scripts/world/toon.gd`) to give a model the same toon look.
+
+## Next steps (ideas)
+
+- Climbing, swimming and more items/powers
+- Story, setting and hero design
+- Real character models and animations
+- Sound and music
