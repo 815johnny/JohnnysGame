@@ -2,7 +2,8 @@
 
 An original open world action adventure, made with **Godot 4**.
 Simple, readable moves, deep combat, and relics you find in the world that awaken new powers.
-Everything is toon-shaded (cel-shaded) with soft colors, ink outlines and a painterly sky.
+The look is stylized and painterly: soft golden-hour light, muted natural colors, warm haze
+and light shafts, with a slightly moody, weathered feel.
 
 **The story so far:** it's the year 10333. The galaxy has fallen apart since its government
 collapsed. Our hero, the heir of an ancient clan of martial artists who wield **Ki**, crash-lands
@@ -48,9 +49,12 @@ You can change any of these in Godot under **Project > Project Settings > Input 
 
 - **An open valley to explore**: rolling hills, lakes with shore foam, forests, heaps of dumped
   scrap, your smoking crashed ship where you start, a tall hill, and mountains around the edge.
-- **Toon look**: cel-shaded lighting with a cool blue shadow tone, ink outlines, swaying grass,
-  drifting cartoon clouds, a giant ringed planet and a moon in the sky, and soft haze in the distance.
-- **The hero**: tall, long black middle-parted hair, dark baggy clothes, and a katana (placeholder shapes).
+- **Painterly look**: soft wrapped lighting, sky-colored ambient light, ambient occlusion, warm
+  haze and light shafts, swaying grass, soft clouds, a giant ringed planet and a moon in the sky.
+  (Want a more cartoon look? Set `USE_OUTLINES` to `true` in `scripts/world/toon.gd`.)
+  On an older computer, turn off `volumetric_fog_enabled` in `scripts/main.gd` if it runs slowly.
+- **The hero**: lean and athletic, layered dark tunic, belt, leggings and boots, long black
+  middle-parted hair, and a katana. He's still built from simple shapes until a real model is made.
 - **Basic moves**: run, sprint, jump, dodge roll (or a backstep / side hop when locked on).
 - **Combat**:
   - 3-hit light combo, a slow heavy attack that breaks through tough enemies' guard.
@@ -80,7 +84,7 @@ You can change any of these in Godot under **Project > Project Settings > Input 
 | List of powers that items unlock | `scripts/game_state.gd` (`ABILITIES`) |
 | Where the hero, enemies and items are placed; sky and sun | `scripts/main.gd` |
 | The map (hills, lakes, trees, grass, scrap, crashed ship) | `scripts/world/terrain.gd` |
-| The toon look | `shaders/` (`toon`, `terrain_toon`, `sky`, `water`, `grass`) |
+| The visual style | `shaders/` (`toon`, `terrain_toon`, `sky`, `water`, `grass`) |
 | On-screen info | `scripts/ui/hud.gd` |
 
 Most numbers (speeds, damage, stamina costs, tree count, etc.) can also be changed without code:
@@ -92,7 +96,7 @@ The hero and enemies are made of simple shapes built in code. To use a real mode
 `scenes/player.tscn` (or `scenes/enemy.tscn`), add your model as a child node named **`Model`**,
 and give the hero's model a child named **`WeaponPivot`** where the weapon should be.
 The scripts will use your model instead of the placeholder.
-Use `Toon.material(color)` (in `scripts/world/toon.gd`) to give a model the same toon look.
+Use `Toon.material(color)` (in `scripts/world/toon.gd`) to give a model the same painterly shading.
 
 ## Next steps (ideas)
 

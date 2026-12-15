@@ -1,14 +1,14 @@
-// Painterly alien sky: color gradient, a soft sun, a huge ringed planet,
+// Painterly alien sky at golden hour: color gradient, a soft sun, a huge ringed planet,
 // a small moon and drifting toon clouds.
 shader_type sky;
 
-uniform vec4 top_color : source_color = vec4(0.25, 0.52, 0.90, 1.0);
-uniform vec4 horizon_color : source_color = vec4(0.72, 0.88, 0.98, 1.0);
-uniform vec4 ground_color : source_color = vec4(0.55, 0.70, 0.80, 1.0);
-uniform vec4 sun_color : source_color = vec4(1.0, 0.95, 0.80, 1.0);
-uniform vec4 cloud_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform vec4 cloud_shadow : source_color = vec4(0.78, 0.84, 0.95, 1.0);
-uniform float cloud_cover : hint_range(0.0, 1.0) = 0.5;
+uniform vec4 top_color : source_color = vec4(0.30, 0.44, 0.64, 1.0);
+uniform vec4 horizon_color : source_color = vec4(0.88, 0.80, 0.68, 1.0);
+uniform vec4 ground_color : source_color = vec4(0.52, 0.50, 0.48, 1.0);
+uniform vec4 sun_color : source_color = vec4(1.0, 0.86, 0.62, 1.0);
+uniform vec4 cloud_color : source_color = vec4(1.0, 0.92, 0.80, 1.0);
+uniform vec4 cloud_shadow : source_color = vec4(0.55, 0.56, 0.64, 1.0);
+uniform float cloud_cover : hint_range(0.0, 1.0) = 0.48;
 uniform float cloud_speed = 0.006;
 uniform vec3 planet_dir = vec3(-0.55, 0.30, -0.78);
 uniform float planet_size = 0.17;
@@ -38,8 +38,8 @@ vec3 draw_planet(vec3 col, vec3 dir, vec3 pdir, float psize, vec3 c1, vec3 c2, f
 	col = mix(col, ring_color.rgb, ring * step(0.0, rp.y) * (1.0 - step(r, 1.0)) * haze);
 	if (r < 1.0) {
 		vec3 n = vec3(p, sqrt(1.0 - r * r));
-		float lit = smoothstep(-0.05, 0.05, dot(n, normalize(vec3(0.6, 0.35, 0.7))));
-		float band = step(0.0, sin(p.y * 9.0 + sin(p.x * 3.0) * 0.6));
+		float lit = smoothstep(-0.2, 0.3, dot(n, normalize(vec3(0.6, 0.35, 0.7))));
+		float band = smoothstep(-0.4, 0.4, sin(p.y * 9.0 + sin(p.x * 3.0) * 0.6));
 		vec3 pc = mix(c1, c2, band * 0.8);
 		pc = mix(pc * vec3(0.62, 0.66, 0.85), pc, lit);
 		col = mix(col, pc, haze);
@@ -74,25 +74,27 @@ float fbm(vec2 p) {
 void sky() {
 	vec3 dir = EYEDIR;
 	float y = dir.y;
-	vec3 col = mix(horizon_color.rgb, top_color.rgb, smoothstep(0.0, 0.6, y));
+	vec3 col = mix(horizon_color.rgb, top_color.rgb, smoothstep(-0.02, 0.55, y));
 	col = mix(col, ground_color.rgb, smoothstep(0.0, -0.15, y));
 
 	if (!AT_CUBEMAP_PASS) {
 		float d = dot(dir, LIGHT0_DIRECTION);
-		col += sun_color.rgb * 0.25 * pow(max(d, 0.0), 32.0);
+		col += sun_color.rgb * 0.35 * pow(max(d, 0.0), 12.0);
+		col += sun_color.rgb * 0.5 * pow(max(d, 0.0), 300.0);
 		col = mix(col, sun_color.rgb * 1.6, smoothstep(0.9993, 0.9995, d));
 	}
 
-	col = draw_planet(col, dir, planet_dir, planet_size, planet_color.rgb, planet_band.rgb, 1.0, 0.85);
-	col = draw_planet(col, dir, moon_dir, moon_size, moon_color.rgb, moon_color.rgb * 0.9, 0.0, 0.9);
+	col = draw_planet(col, dir, planet_dir, planet_size, planet_color.rgb, planet_band.rgb, 1.0, 0.5);
+	col = draw_planet(col, dir, moon_dir, moon_size, moon_color.rgb, moon_color.rgb * 0.9, 0.0, 0.6);
 
 	if (y > 0.0) {
 		vec2 uv = dir.xz / (y + 0.15) * 0.6 + vec2(TIME * cloud_speed, TIME * cloud_speed * 0.3);
 		float n = fbm(uv);
 		float threshold = 1.0 - cloud_cover;
-		float cloud = smoothstep(threshold, threshold + 0.02, n);
-		float shade = smoothstep(threshold + 0.06, threshold + 0.08, fbm(uv + vec2(0.04, 0.03)));
+		float cloud = smoothstep(threshold - 0.05, threshold + 0.15, n);
+		float shade = smoothstep(threshold, threshold + 0.25, fbm(uv + LIGHT0_DIRECTION.xz * 0.06));
 		vec3 c = mix(cloud_shadow.rgb, cloud_color.rgb, shade);
+		c = mix(c, sun_color.rgb * 1.2, 0.35 * pow(max(dot(dir, LIGHT0_DIRECTION), 0.0), 6.0));
 		col = mix(col, c, cloud * smoothstep(0.0, 0.12, y));
 	}
 	COLOR = col;

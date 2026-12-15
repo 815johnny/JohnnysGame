@@ -70,24 +70,38 @@ func _setup_sky_and_light() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	# Flat, slightly blue ambient light gives the toon "shadow color".
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.60, 0.66, 0.86)
-	env.ambient_light_energy = 0.5
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Soft light from the whole sky fills in the shadows.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.75
+	env.ambient_light_sky_contribution = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
+	env.tonemap_white = 6.0
+	# Darker creases where objects meet the ground.
+	env.ssao_enabled = true
+	env.ssao_radius = 1.5
+	env.ssao_intensity = 1.6
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.04
-	# Distant hills fade into a soft blue haze.
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.08
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	# Warm golden haze over distant hills.
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.84, 0.96)
-	env.fog_density = 0.004
-	env.fog_aerial_perspective = 0.4
-	env.fog_sky_affect = 0.0
+	env.fog_light_color = Color(0.80, 0.74, 0.64)
+	env.fog_sun_scatter = 0.25
+	env.fog_density = 0.005
+	env.fog_aerial_perspective = 0.6
+	env.fog_sky_affect = 0.15
+	# Light shafts in the air (turn off on slow computers).
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.006
+	env.volumetric_fog_albedo = Color(0.95, 0.88, 0.78)
+	env.volumetric_fog_anisotropy = 0.6
+	env.volumetric_fog_length = 80.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
+	env.adjustment_saturation = 0.95
+	env.adjustment_contrast = 1.06
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -96,10 +110,11 @@ func _setup_sky_and_light() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-48, -35, 0)
-	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 1.1
+	sun.rotation_degrees = Vector3(-30, -40, 0) # low, late-afternoon sun
+	sun.light_color = Color(1.0, 0.84, 0.64)
+	sun.light_energy = 1.8
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
-	sun.shadow_blur = 0.6
+	sun.shadow_blur = 1.5
+	sun.light_angular_distance = 1.0 # softer shadow edges
 	add_child(sun)

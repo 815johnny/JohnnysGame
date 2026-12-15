@@ -15,8 +15,8 @@ extends Node3D
 @export var hill_height := 14.0
 @export var tree_count := 260
 @export var rock_count := 90
-@export var grass_blades := 45000
-@export var grass_radius := 95.0
+@export var grass_blades := 90000
+@export var grass_radius := 85.0
 
 ## Where the tall hill you can glide from is (x, z).
 const PEAK := Vector2(55, -55)
@@ -186,8 +186,8 @@ func _build_crash_site() -> void:
 	ship.position = base
 	ship.rotation = Vector3(0.0, 0.5, -0.22) # tilted, nose dug into the ground
 
-	var hull := Color(0.86, 0.87, 0.90)
-	var trim := Color(0.95, 0.50, 0.20)
+	var hull := Color(0.66, 0.67, 0.68)
+	var trim := Color(0.62, 0.30, 0.14)
 	var dark := Color(0.22, 0.23, 0.28)
 	var body := Toon.shape(ship, "capsule", Vector3(3.0, 12.0, 0), hull, Vector3(0, 1.4, 0), 0.05)
 	body.rotation.z = PI * 0.5
@@ -313,7 +313,7 @@ func _scatter_trees_and_rocks() -> void:
 		var base := Vector3(x, h, z)
 		var rot := Basis(Vector3.UP, _rng.randf() * TAU)
 		trunk_xf.append(Transform3D(rot.scaled(Vector3(s, s, s)), base + Vector3(0, 1.2 * s, 0)))
-		var green := Color(0.28, 0.55, 0.30).lerp(Color(0.45, 0.70, 0.32), _rng.randf())
+		var green := Color(0.18, 0.28, 0.13).lerp(Color(0.32, 0.40, 0.16), _rng.randf())
 		if h > 18.0 or _rng.randf() < 0.35:
 			pine_xf.append(Transform3D(rot.scaled(Vector3(s, s, s)), base + Vector3(0, 3.6 * s, 0)))
 			pine_col.append(green.darkened(0.15))
@@ -347,12 +347,10 @@ func _scatter_trees_and_rocks() -> void:
 			colliders.add_child(cs)
 
 	_add_multimesh("Trunks", Toon.make_mesh("cylinder", Vector3(0.45, 2.4, 0.65)),
-			Color(0.50, 0.36, 0.26), trunk_xf, [])
-	_add_multimesh("RoundTreeTops", Toon.make_mesh("sphere", Vector3(3.6, 3.4, 3.6)),
-			Color.WHITE, round_xf, round_col)
-	_add_multimesh("PineTreeTops", Toon.make_mesh("cone", Vector3(3.0, 4.8, 3.0)),
-			Color.WHITE, pine_xf, pine_col)
-	_add_multimesh("Rocks", _low_poly_rock(), Color(0.62, 0.60, 0.60), rock_xf, [])
+			Color(0.33, 0.25, 0.19), trunk_xf, [])
+	_add_multimesh("RoundTreeTops", _leafy_canopy(), Color.WHITE, round_xf, round_col)
+	_add_multimesh("PineTreeTops", _pine_canopy(), Color.WHITE, pine_xf, pine_col)
+	_add_multimesh("Rocks", _low_poly_rock(), Color(0.46, 0.44, 0.42), rock_xf, [])
 
 
 func _add_multimesh(node_name: String, mesh: Mesh, color: Color,
@@ -371,6 +369,37 @@ func _add_multimesh(node_name: String, mesh: Mesh, color: Color,
 	mmi.multimesh = mm
 	mmi.material_override = Toon.material(color, 0.05)
 	add_child(mmi)
+
+
+## Several overlapping leaf clumps merged into one mesh.
+func _leafy_canopy() -> Mesh:
+	var st := SurfaceTool.new()
+	var clumps := [
+		[Vector3(0, 0, 0), 1.9], [Vector3(0.9, -0.3, 0.4), 1.3], [Vector3(-0.8, -0.2, 0.6), 1.25],
+		[Vector3(0.2, 0.7, -0.6), 1.2], [Vector3(-0.5, 0.5, -0.4), 1.1], [Vector3(0.6, 0.2, -0.9), 1.0],
+	]
+	for c in clumps:
+		var m := SphereMesh.new()
+		m.radius = c[1]
+		m.height = c[1] * 1.7
+		m.radial_segments = 14
+		m.rings = 8
+		st.append_from(m, 0, Transform3D(Basis(), c[0]))
+	return st.commit()
+
+
+## Three stacked cones for a pine tree.
+func _pine_canopy() -> Mesh:
+	var st := SurfaceTool.new()
+	var tiers := [[0.0, 3.2, 2.6], [1.3, 2.6, 2.2], [2.5, 1.9, 1.8]]
+	for t in tiers:
+		var m := CylinderMesh.new()
+		m.top_radius = 0.0
+		m.bottom_radius = t[1] * 0.5
+		m.height = t[2]
+		m.radial_segments = 12
+		st.append_from(m, 0, Transform3D(Basis(), Vector3(0, t[0] - 1.2, 0)))
+	return st.commit()
 
 
 func _low_poly_rock() -> Mesh:
@@ -432,8 +461,8 @@ func _build_grass() -> void:
 
 ## Two crossed triangles: a cheap grass blade.
 func _blade_mesh() -> ArrayMesh:
-	var w := 0.05
-	var hgt := 0.45
+	var w := 0.035
+	var hgt := 0.38
 	var verts := PackedVector3Array([
 		Vector3(-w, 0, 0), Vector3(w, 0, 0), Vector3(0, hgt, 0),
 		Vector3(0, 0, -w), Vector3(0, 0, w), Vector3(0, hgt, 0),

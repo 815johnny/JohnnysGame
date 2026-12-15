@@ -1,13 +1,13 @@
-// Toon terrain: picks grass / sand / rock / snow colors from height and slope,
-// with large soft color patches so the ground doesn't look flat.
+// Painterly terrain: picks grass / sand / rock / snow colors from height and
+// slope, with soft color patches and fine variation so the ground isn't flat.
 shader_type spatial;
 
-uniform vec4 grass_light : source_color = vec4(0.40, 0.66, 0.28, 1.0);
-uniform vec4 grass_dark : source_color = vec4(0.29, 0.53, 0.25, 1.0);
-uniform vec4 sand : source_color = vec4(0.90, 0.83, 0.60, 1.0);
-uniform vec4 rock : source_color = vec4(0.56, 0.52, 0.50, 1.0);
-uniform vec4 rock_dark : source_color = vec4(0.44, 0.40, 0.42, 1.0);
-uniform vec4 snow : source_color = vec4(0.95, 0.97, 1.0, 1.0);
+uniform vec4 grass_light : source_color = vec4(0.40, 0.52, 0.24, 1.0);
+uniform vec4 grass_dark : source_color = vec4(0.27, 0.40, 0.19, 1.0);
+uniform vec4 sand : source_color = vec4(0.72, 0.66, 0.52, 1.0);
+uniform vec4 rock : source_color = vec4(0.50, 0.47, 0.44, 1.0);
+uniform vec4 rock_dark : source_color = vec4(0.34, 0.32, 0.31, 1.0);
+uniform vec4 snow : source_color = vec4(0.88, 0.89, 0.92, 1.0);
 uniform float water_level = 0.0;
 uniform float snow_height = 38.0;
 
@@ -37,21 +37,22 @@ void vertex() {
 void fragment() {
 	float n = value_noise(world_pos.xz * 0.04) * 0.7 + value_noise(world_pos.xz * 0.15) * 0.3;
 	float slope = 1.0 - world_normal.y;
-	vec3 col = mix(grass_dark.rgb, grass_light.rgb, smoothstep(0.49, 0.51, n));
-	float beach = 1.0 - smoothstep(water_level + 0.9, water_level + 1.0, world_pos.y + n * 0.6);
+	vec3 col = mix(grass_dark.rgb, grass_light.rgb, smoothstep(0.3, 0.7, n));
+	float beach = 1.0 - smoothstep(water_level + 0.6, water_level + 1.3, world_pos.y + n * 0.6);
 	col = mix(col, sand.rgb, beach);
-	vec3 r = mix(rock_dark.rgb, rock.rgb, smoothstep(0.48, 0.52, value_noise(world_pos.xz * 0.3 + world_pos.y * 0.2)));
-	col = mix(col, r, smoothstep(0.32, 0.33, slope + n * 0.06));
+	vec3 r = mix(rock_dark.rgb, rock.rgb, smoothstep(0.3, 0.7, value_noise(world_pos.xz * 0.3 + world_pos.y * 0.2)));
+	col = mix(col, r, smoothstep(0.27, 0.36, slope + n * 0.06));
 	float snow_mask = smoothstep(snow_height - 0.5, snow_height + 0.5, world_pos.y + n * 6.0) * (1.0 - smoothstep(0.5, 0.55, slope));
 	col = mix(col, snow.rgb, snow_mask);
+	col *= 0.9 + 0.2 * value_noise(world_pos.xz * 1.7); // fine variation
 	ALBEDO = col;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = 0.95;
 	SPECULAR = 0.0;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float lit = smoothstep(0.0, 0.06, ndl);
-	float shadow = smoothstep(0.35, 0.55, ATTENUATION);
+	float lit = smoothstep(-0.15, 0.5, ndl);
+	float shadow = smoothstep(0.05, 0.9, ATTENUATION);
 	DIFFUSE_LIGHT += LIGHT_COLOR * lit * shadow / PI;
 }

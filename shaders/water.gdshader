@@ -1,13 +1,14 @@
-// Stylized water: deeper = darker, a white foam line where it meets the shore,
-// and gentle waves.
+// Stylized water: deeper = darker, sky reflected at grazing angles,
+// a soft foam line at the shore, and gentle waves.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
-uniform vec4 shallow_color : source_color = vec4(0.35, 0.80, 0.85, 0.75);
-uniform vec4 deep_color : source_color = vec4(0.12, 0.38, 0.62, 0.92);
-uniform vec4 foam_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.32, 0.46, 0.44, 0.55);
+uniform vec4 deep_color : source_color = vec4(0.08, 0.17, 0.22, 0.94);
+uniform vec4 foam_color : source_color = vec4(0.92, 0.92, 0.88, 0.6);
 uniform float depth_fade = 4.0;
-uniform float foam_width = 0.6;
+uniform float foam_width = 0.35;
+uniform vec4 sky_tint : source_color = vec4(0.78, 0.76, 0.72, 1.0);
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 
 void vertex() {
@@ -29,7 +30,9 @@ void fragment() {
 	vec4 col = mix(shallow_color, deep_color, smoothstep(0.0, 1.0, t));
 	float wobble = sin(TIME * 2.0 + VERTEX.x * 0.5) * 0.15;
 	float foam = 1.0 - smoothstep(foam_width * 0.8 + wobble, foam_width + wobble, water_depth);
-	col = mix(col, foam_color, foam);
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	col.rgb = mix(col.rgb, sky_tint.rgb, fres * 0.7);
+	col = mix(col, foam_color, foam * foam_color.a);
 	ALBEDO = col.rgb;
-	ALPHA = max(col.a, foam);
+	ALPHA = max(col.a, foam * foam_color.a);
 }

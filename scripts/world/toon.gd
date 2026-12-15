@@ -1,5 +1,5 @@
 class_name Toon
-## Helpers for making toon-shaded placeholder shapes.
+## Helpers for making stylized (painterly) placeholder shapes.
 ##
 ## Everything you see in this prototype is built from simple shapes (boxes,
 ## spheres, capsules) using these functions. When you have real 3D models,
@@ -9,13 +9,16 @@ class_name Toon
 const TOON_SHADER := preload("res://shaders/toon.gdshader")
 const OUTLINE_SHADER := preload("res://shaders/outline.gdshader")
 
+## Turn on for a cartoon look with dark ink outlines around every shape.
+const USE_OUTLINES := false
+
 
 ## A new toon material in the given color, with an ink outline when outline > 0.
 static func material(color: Color, outline: float = 0.03) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = TOON_SHADER
 	mat.set_shader_parameter("albedo", color)
-	if outline > 0.0:
+	if USE_OUTLINES and outline > 0.0:
 		var ol := ShaderMaterial.new()
 		ol.shader = OUTLINE_SHADER
 		ol.set_shader_parameter("thickness", outline)

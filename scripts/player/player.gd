@@ -43,7 +43,7 @@ enum State { MOVE, AIR, GLIDE, DODGE, ATTACK, SLAM, HURT, DEAD }
 @export_group("Camera")
 @export var mouse_sensitivity := 0.0025
 @export var stick_sensitivity := 2.8
-@export var camera_distance := 5.5
+@export var camera_distance := 4.6
 
 ## Every attack the hero can do. Times are in seconds.
 ## windup = before the hit, active = when it hits, recover = before you can act again.
@@ -723,7 +723,8 @@ func _reset_weapon() -> void:
 
 
 func _build_placeholder_model() -> void:
-	# Placeholder hero: tall, long black middle-parted hair, dark baggy clothes, katana.
+	# Placeholder hero with realistic proportions: lean and athletic, layered
+	# dark tunic, belt, leggings and boots, long black middle-parted hair, katana.
 	_model = Node3D.new()
 	_model.name = "Model"
 	add_child(_model)
@@ -733,51 +734,88 @@ func _build_placeholder_model() -> void:
 	pivot.position.y = 0.95
 	_model.add_child(pivot)
 	_rig = pivot
+	var g := -0.95 # add to a height above the ground to get the rig position
 
-	var top := Color(0.17, 0.17, 0.21)
-	var pants := Color(0.11, 0.11, 0.14)
-	var skin := Color(0.96, 0.84, 0.74)
-	var hair := Color(0.06, 0.06, 0.08)
-	var accent := Color(0.30, 0.75, 0.90) # Ki-blue clan cloth
-	# Wide, baggy pants
-	Toon.shape(_rig, "cylinder", Vector3(0.32, 0.85, 0.42), pants, Vector3(-0.14, -0.5, 0))
-	Toon.shape(_rig, "cylinder", Vector3(0.32, 0.85, 0.42), pants, Vector3(0.14, -0.5, 0))
-	Toon.shape(_rig, "box", Vector3(0.2, 0.1, 0.3), Color(0.08, 0.08, 0.1), Vector3(-0.14, -0.9, -0.04), 0.02)
-	Toon.shape(_rig, "box", Vector3(0.2, 0.1, 0.3), Color(0.08, 0.08, 0.1), Vector3(0.14, -0.9, -0.04), 0.02)
-	# Loose, oversized top and sleeves
-	Toon.shape(_rig, "cylinder", Vector3(0.66, 0.78, 0.58), top, Vector3(0, 0.22, 0))
-	Toon.shape(_rig, "cylinder", Vector3(0.66, 0.06, 0.66), accent, Vector3(0, -0.12, 0), 0.015) # belt sash
-	var sl := Toon.shape(_rig, "cylinder", Vector3(0.22, 0.62, 0.3), top, Vector3(-0.42, 0.2, 0))
-	sl.rotation.z = -0.15
-	var sr := Toon.shape(_rig, "cylinder", Vector3(0.22, 0.62, 0.3), top, Vector3(0.42, 0.2, 0))
-	sr.rotation.z = 0.15
-	Toon.shape(_rig, "sphere", Vector3(0.14, 0.14, 0), skin, Vector3(-0.46, -0.13, 0), 0.015)
-	Toon.shape(_rig, "sphere", Vector3(0.14, 0.14, 0), skin, Vector3(0.46, -0.13, 0), 0.015)
-	# Head and neck
-	Toon.shape(_rig, "cylinder", Vector3(0.16, 0.14, 0.16), skin, Vector3(0, 0.66, 0), 0.0)
-	Toon.shape(_rig, "sphere", Vector3(0.42, 0.5, 0), skin, Vector3(0, 0.92, 0))
-	# Long black hair, parted in the middle, falling past the ears
-	var cap_l := Toon.shape(_rig, "sphere", Vector3(0.3, 0.34, 0), hair, Vector3(-0.09, 1.04, 0.04), 0.02)
-	cap_l.scale = Vector3(1.0, 1.0, 1.5)
-	var cap_r := Toon.shape(_rig, "sphere", Vector3(0.3, 0.34, 0), hair, Vector3(0.09, 1.04, 0.04), 0.02)
-	cap_r.scale = Vector3(1.0, 1.0, 1.5)
-	Toon.shape(_rig, "box", Vector3(0.08, 0.42, 0.3), hair, Vector3(-0.2, 0.84, 0.02), 0.02).rotation.z = -0.1
-	Toon.shape(_rig, "box", Vector3(0.08, 0.42, 0.3), hair, Vector3(0.2, 0.84, 0.02), 0.02).rotation.z = 0.1
-	Toon.shape(_rig, "box", Vector3(0.4, 0.45, 0.08), hair, Vector3(0, 0.82, 0.2), 0.02)
-	# Eyes (relaxed, half-closed look)
-	Toon.shape(_rig, "box", Vector3(0.08, 0.025, 0.02), hair, Vector3(-0.08, 0.93, -0.21), 0.0)
-	Toon.shape(_rig, "box", Vector3(0.08, 0.025, 0.02), hair, Vector3(0.08, 0.93, -0.21), 0.0)
+	var tunic := Color(0.20, 0.23, 0.27)
+	var mantle := Color(0.12, 0.12, 0.15)
+	var legs := Color(0.28, 0.26, 0.24)
+	var leather := Color(0.30, 0.21, 0.14)
+	var skin := Color(0.86, 0.70, 0.60)
+	var hair := Color(0.04, 0.04, 0.05)
+	var trim := Color(0.55, 0.47, 0.30)
 
-	# Katana: long, thin, wrapped dark handle and a round guard.
+	for side in [-1.0, 1.0]:
+		var x: float = side * 0.1
+		_part("capsule", Vector3(0.15, 0.62, 0), legs, Vector3(x, 0.58 + g, 0))
+		_part("capsule", Vector3(0.17, 0.34, 0), leather, Vector3(x, 0.17 + g, -0.01))
+		_part("box", Vector3(0.12, 0.07, 0.22), leather, Vector3(x, 0.035 + g, -0.05))
+	# Tunic: fitted chest, flared skirt to mid-thigh
+	_part("cylinder", Vector3(0.36, 0.5, 0.32), tunic, Vector3(0, 1.2 + g, 0)).scale = Vector3(1, 1, 0.72)
+	_part("cylinder", Vector3(0.34, 0.36, 0.5), tunic.darkened(0.08), Vector3(0, 0.84 + g, 0)).scale = Vector3(1, 1, 0.8)
+	_part("cylinder", Vector3(0.355, 0.06, 0.355), leather, Vector3(0, 0.98 + g, 0)).scale = Vector3(1, 1, 0.75)
+	_part("box", Vector3(0.07, 0.06, 0.02), trim, Vector3(0, 0.98 + g, -0.135))
+	_part("box", Vector3(0.1, 0.12, 0.05), leather, Vector3(-0.14, 0.92 + g, -0.08)) # pouch
+	# Short mantle over the shoulders, and a cloth hanging down the back
+	_part("cylinder", Vector3(0.24, 0.16, 0.5), mantle, Vector3(0, 1.42 + g, 0)).scale = Vector3(1, 1, 0.8)
+	var back := _part("box", Vector3(0.38, 0.75, 0.025), mantle, Vector3(0, 1.08 + g, 0.15))
+	back.rotation.x = 0.08
+	# Arms: dark sleeves, leather bracers, hands
+	for side in [-1.0, 1.0]:
+		var x: float = side * 0.25
+		var upper := _part("capsule", Vector3(0.11, 0.34, 0), tunic, Vector3(x, 1.28 + g, 0))
+		upper.rotation.z = side * 0.08
+		_part("capsule", Vector3(0.1, 0.3, 0), leather, Vector3(x + side * 0.02, 1.0 + g, 0))
+		_part("sphere", Vector3(0.09, 0.1, 0), skin, Vector3(x + side * 0.025, 0.82 + g, 0))
+	# Neck and head
+	_part("cylinder", Vector3(0.1, 0.1, 0.11), skin, Vector3(0, 1.52 + g, 0))
+	_part("sphere", Vector3(0.21, 0.26, 0), skin, Vector3(0, 1.66 + g, -0.005)).scale = Vector3(1, 1, 1.05)
+	_part("box", Vector3(0.04, 0.012, 0.01), hair, Vector3(-0.045, 1.675 + g, -0.105))
+	_part("box", Vector3(0.04, 0.012, 0.01), hair, Vector3(0.045, 1.675 + g, -0.105))
+	# Long black hair, parted in the middle, falling past the ears to the jaw
+	for side in [-1.0, 1.0]:
+		var half := _part("sphere", Vector3(0.13, 0.15, 0), hair, Vector3(side * 0.052, 1.745 + g, 0.03))
+		half.scale = Vector3(1.0, 1.0, 1.55)
+		half.rotation.z = side * 0.35
+		var lock := _part("box", Vector3(0.035, 0.24, 0.13), hair, Vector3(side * 0.105, 1.6 + g, -0.02))
+		lock.rotation.z = side * 0.06
+		var bang := _part("box", Vector3(0.07, 0.06, 0.02), hair, Vector3(side * 0.06, 1.745 + g, -0.1))
+		bang.rotation.z = side * -0.5
+	_part("box", Vector3(0.2, 0.24, 0.06), hair, Vector3(0, 1.6 + g, 0.09)).rotation.x = -0.12
+	_set_matte(_rig, hair)
+
+	# Scabbard on the left hip
+	var scab := _part("box", Vector3(0.035, 0.05, 0.85), mantle, Vector3(-0.2, 0.92 + g, 0.15))
+	scab.rotation.x = -0.6
+
+	# Katana in the right hand: wrapped grip, round guard, long slim blade.
 	_weapon = Node3D.new()
 	_weapon.name = "WeaponPivot"
-	_weapon.position = Vector3(0.46, -0.13, -0.05)
+	_weapon.position = Vector3(0.275, 0.82 + g, -0.02)
 	_rig.add_child(_weapon)
-	Toon.shape(_weapon, "box", Vector3(0.06, 0.07, 0.36), Color(0.12, 0.10, 0.12), Vector3(0, 0, 0.02), 0.012)
-	var guard := Toon.shape(_weapon, "cylinder", Vector3(0.2, 0.03, 0.2), Color(0.75, 0.62, 0.30), Vector3(0, 0, -0.17), 0.01)
+	_part("box", Vector3(0.035, 0.04, 0.26), Color(0.10, 0.09, 0.10), Vector3(0, 0, 0.04), _weapon)
+	var guard := _part("cylinder", Vector3(0.1, 0.015, 0.1), Color(0.55, 0.45, 0.25), Vector3(0, 0, -0.1), _weapon)
 	guard.rotation.x = PI * 0.5
-	_blade = Toon.shape(_weapon, "box", Vector3(0.025, 0.07, 1.15), Color(0.86, 0.90, 0.95), Vector3(0, 0.01, -0.76), 0.012)
-	Toon.shape(_weapon, "prism", Vector3(0.07, 0.12, 0.025), Color(0.86, 0.90, 0.95), Vector3(0, 0.01, -1.38), 0.012).rotation = Vector3(-PI * 0.5, 0, PI * 0.5)
+	_blade = _part("box", Vector3(0.008, 0.032, 0.72), Color(0.82, 0.85, 0.88), Vector3(0, 0.004, -0.46), _weapon)
+	var blade_mat: ShaderMaterial = _blade.material_override
+	blade_mat.set_shader_parameter("roughness", 0.2)
+	blade_mat.set_shader_parameter("specular_strength", 0.9)
+	var tip := _part("prism", Vector3(0.032, 0.07, 0.008), Color(0.82, 0.85, 0.88), Vector3(0, 0.004, -0.85), _weapon)
+	tip.rotation = Vector3(-PI * 0.5, 0, PI * 0.5)
+
+
+## Makes every part of the given color matte (so hair doesn't look plastic).
+func _set_matte(root: Node, color: Color) -> void:
+	for c in root.get_children():
+		if c is MeshInstance3D and c.material_override is ShaderMaterial:
+			var m: ShaderMaterial = c.material_override
+			if m.get_shader_parameter("albedo") == color:
+				m.set_shader_parameter("roughness", 1.0)
+				m.set_shader_parameter("specular_strength", 0.03)
+
+
+## Adds one placeholder body part to the hero (or to `parent`).
+func _part(kind: String, size: Vector3, color: Color, pos: Vector3, parent: Node3D = null) -> MeshInstance3D:
+	return Toon.shape(parent if parent else _rig, kind, size, color, pos, 0.0)
 
 
 func _build_glider() -> void:
