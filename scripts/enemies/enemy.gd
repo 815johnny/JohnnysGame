@@ -1,6 +1,7 @@
 class_name Enemy
 extends CharacterBody3D
-## A simple melee enemy with a readable attack pattern:
+## A failed droid experiment left on the dump world. A melee enemy with a
+## readable attack pattern:
 ## it notices you, walks over, winds up (glowing orange as a warning),
 ## then lunges. Dodge right as it lunges for a perfect dodge.
 ##
@@ -8,9 +9,9 @@ extends CharacterBody3D
 
 signal defeated(enemy: Enemy)
 
-## "grub" = small and quick, "brute" = big, slow and hard to stagger.
-@export_enum("grub", "brute", "custom") var kind := "grub"
-@export var enemy_name := "Moss Grub"
+## "crawler" = small and quick, "junker" = big, slow and hard to stagger.
+@export_enum("crawler", "junker", "custom") var kind := "crawler"
+@export var enemy_name := "Scrap Crawler"
 @export var max_health := 40.0
 @export var move_speed := 4.5
 @export var attack_damage := 12.0
@@ -79,8 +80,8 @@ func is_alive() -> bool:
 
 func _apply_preset() -> void:
 	match kind:
-		"grub":
-			enemy_name = "Moss Grub"
+		"crawler":
+			enemy_name = "Scrap Crawler"
 			max_health = 40.0
 			move_speed = 4.5
 			attack_damage = 12.0
@@ -90,8 +91,8 @@ func _apply_preset() -> void:
 			recover_time = 0.8
 			poise = 0.0
 			size = 1.0
-		"brute":
-			enemy_name = "Stonehide Brute"
+		"junker":
+			enemy_name = "Junker Mk-II"
 			max_health = 130.0
 			move_speed = 3.0
 			attack_damage = 25.0
@@ -373,28 +374,42 @@ func _build_placeholder_model() -> void:
 	_model.name = "Model"
 	add_child(_model)
 	var s := size
-	if kind == "brute":
-		var stone := Color(0.55, 0.50, 0.62)
-		var moss := Color(0.40, 0.62, 0.35)
-		Toon.shape(_model, "box", Vector3(1.1, 1.0, 0.8) * s, stone, Vector3(0, 0.95, 0) * s, 0.04)
-		Toon.shape(_model, "box", Vector3(0.7, 0.5, 0.6) * s, stone.lightened(0.1), Vector3(0, 1.65, -0.05) * s, 0.04)
-		Toon.shape(_model, "box", Vector3(1.15, 0.25, 0.85) * s, moss, Vector3(0, 1.4, 0) * s, 0.04)
-		Toon.shape(_model, "box", Vector3(0.35, 0.5, 0.35) * s, stone.darkened(0.2), Vector3(-0.3, 0.25, 0) * s, 0.04)
-		Toon.shape(_model, "box", Vector3(0.35, 0.5, 0.35) * s, stone.darkened(0.2), Vector3(0.3, 0.25, 0) * s, 0.04)
-		Toon.shape(_model, "box", Vector3(0.3, 0.9, 0.3) * s, stone, Vector3(-0.72, 0.9, 0) * s, 0.04)
-		Toon.shape(_model, "box", Vector3(0.3, 0.9, 0.3) * s, stone, Vector3(0.72, 0.9, 0) * s, 0.04)
-		Toon.shape(_model, "box", Vector3(0.12, 0.08, 0.05) * s, Color(1.0, 0.8, 0.3), Vector3(-0.15, 1.7, -0.36) * s, 0.0)
-		Toon.shape(_model, "box", Vector3(0.12, 0.08, 0.05) * s, Color(1.0, 0.8, 0.3), Vector3(0.15, 1.7, -0.36) * s, 0.0)
-		# A big wooden club
-		var club := Toon.shape(_model, "cylinder", Vector3(0.35, 1.4, 0.18) * s, Color(0.50, 0.36, 0.26), Vector3(0.75, 0.9, -0.55) * s, 0.03)
-		club.rotation.x = -1.2
+	var eye_glow := Color(1.0, 0.25, 0.15)
+	if kind == "junker":
+		# Big rusty hauler droid with a visor and a crusher arm.
+		var metal := Color(0.62, 0.42, 0.30)
+		var steel := Color(0.48, 0.50, 0.56)
+		var dark := Color(0.20, 0.20, 0.24)
+		Toon.shape(_model, "box", Vector3(1.1, 0.9, 0.8) * s, metal, Vector3(0, 0.95, 0) * s, 0.04)
+		Toon.shape(_model, "box", Vector3(1.2, 0.18, 0.9) * s, dark, Vector3(0, 0.45, 0) * s, 0.04)
+		Toon.shape(_model, "box", Vector3(0.6, 0.45, 0.55) * s, steel, Vector3(0, 1.62, -0.05) * s, 0.04)
+		var visor := Toon.shape(_model, "box", Vector3(0.5, 0.1, 0.05) * s, eye_glow, Vector3(0, 1.66, -0.34) * s, 0.0)
+		(visor.material_override as ShaderMaterial).set_shader_parameter("glow_color", eye_glow * 1.5)
+		Toon.shape(_model, "cylinder", Vector3(0.05, 0.4, 0.05) * s, dark, Vector3(0.2, 2.0, 0) * s, 0.0)
+		Toon.shape(_model, "box", Vector3(0.35, 0.5, 0.45) * s, dark, Vector3(-0.32, 0.22, 0) * s, 0.04)
+		Toon.shape(_model, "box", Vector3(0.35, 0.5, 0.45) * s, dark, Vector3(0.32, 0.22, 0) * s, 0.04)
+		Toon.shape(_model, "sphere", Vector3(0.35, 0.35, 0) * s, steel, Vector3(-0.72, 1.25, 0) * s, 0.03)
+		Toon.shape(_model, "sphere", Vector3(0.35, 0.35, 0) * s, steel, Vector3(0.72, 1.25, 0) * s, 0.03)
+		Toon.shape(_model, "box", Vector3(0.22, 0.8, 0.22) * s, steel, Vector3(-0.74, 0.8, 0) * s, 0.03)
+		# Crusher arm
+		var arm := Toon.shape(_model, "box", Vector3(0.45, 0.45, 1.1) * s, dark, Vector3(0.78, 0.9, -0.45) * s, 0.04)
+		arm.rotation.x = 0.2
+		Toon.shape(_model, "box", Vector3(0.12, 0.12, 0.12) * s, Color(0.95, 0.75, 0.2), Vector3(0.0, 1.2, -0.41) * s, 0.0)
 	else:
-		var body := Color(0.62, 0.42, 0.75)
-		Toon.shape(_model, "sphere", Vector3(1.1, 0.9, 0) * s, body, Vector3(0, 0.5, 0) * s, 0.04)
-		Toon.shape(_model, "sphere", Vector3(0.8, 0.7, 0) * s, body.lightened(0.15), Vector3(0, 0.7, -0.3) * s, 0.04)
-		Toon.shape(_model, "sphere", Vector3(0.22, 0.22, 0) * s, Color.WHITE, Vector3(-0.18, 0.85, -0.6) * s, 0.0)
-		Toon.shape(_model, "sphere", Vector3(0.22, 0.22, 0) * s, Color.WHITE, Vector3(0.18, 0.85, -0.6) * s, 0.0)
-		Toon.shape(_model, "sphere", Vector3(0.1, 0.1, 0) * s, Color(0.1, 0.1, 0.12), Vector3(-0.18, 0.85, -0.7) * s, 0.0)
-		Toon.shape(_model, "sphere", Vector3(0.1, 0.1, 0) * s, Color(0.1, 0.1, 0.12), Vector3(0.18, 0.85, -0.7) * s, 0.0)
-		var leaf := Toon.shape(_model, "prism", Vector3(0.4, 0.5, 0.1) * s, Color(0.45, 0.75, 0.35), Vector3(0, 1.1, 0) * s, 0.02)
-		leaf.rotation.z = 0.3
+		# Small scuttling scrap droid with one red eye.
+		var shell := Color(0.55, 0.58, 0.64)
+		var rust := Color(0.70, 0.45, 0.30)
+		var dark := Color(0.18, 0.18, 0.22)
+		var body := Toon.shape(_model, "sphere", Vector3(1.0, 0.7, 0) * s, shell, Vector3(0, 0.6, 0) * s, 0.035)
+		body.scale = Vector3(1.0, 1.0, 1.2)
+		Toon.shape(_model, "cylinder", Vector3(1.05, 0.12, 1.05) * s, rust, Vector3(0, 0.55, 0) * s, 0.03)
+		Toon.shape(_model, "sphere", Vector3(0.36, 0.36, 0) * s, dark, Vector3(0, 0.72, -0.52) * s, 0.02)
+		var eye := Toon.shape(_model, "sphere", Vector3(0.2, 0.2, 0) * s, eye_glow, Vector3(0, 0.74, -0.66) * s, 0.0)
+		(eye.material_override as ShaderMaterial).set_shader_parameter("glow_color", eye_glow * 1.5)
+		Toon.shape(_model, "cylinder", Vector3(0.04, 0.45, 0.04) * s, dark, Vector3(0.18, 1.1, 0.1) * s, 0.0)
+		Toon.shape(_model, "sphere", Vector3(0.1, 0.1, 0) * s, eye_glow, Vector3(0.18, 1.34, 0.1) * s, 0.0)
+		for side in [-1.0, 1.0]:
+			for k in 3:
+				var leg := Toon.shape(_model, "box", Vector3(0.5, 0.06, 0.08) * s, dark,
+						Vector3(side * 0.55, 0.3, -0.25 + k * 0.25) * s, 0.015)
+				leg.rotation.z = side * -0.7

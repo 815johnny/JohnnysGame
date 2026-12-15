@@ -1,11 +1,17 @@
 # Johnny's Game
 
 An original open world action adventure, made with **Godot 4**.
-Simple, readable moves, deep combat, and items you find in the world that teach you new powers.
+Simple, readable moves, deep combat, and relics you find in the world that awaken new powers.
 Everything is toon-shaded (cel-shaded) with soft colors, ink outlines and a painterly sky.
 
-This is the first playable prototype. The hero, enemies and items are placeholder shapes for now,
-so the story and character designs can be swapped in later.
+**The story so far:** it's the year 10333. The galaxy has fallen apart since its government
+collapsed. Our hero, the heir of an ancient clan of martial artists who wield **Ki**, crash-lands
+on a dump world where the galactic federation threw away its failed droid experiments.
+To escape, he has to survive, defeat the droid bosses and take their parts to rebuild his ship,
+and one day restore order to the universe.
+
+This is the first playable prototype. The hero, droids and items are placeholder shapes for now,
+built so real models can be swapped in later.
 
 ## How to play it (step by step)
 
@@ -29,6 +35,7 @@ so the story and character designs can be swapped in later.
 | Sprint (uses stamina) | Hold Shift | Hold RB |
 | Jump | Space | A |
 | Dodge (uses stamina) | Q | B |
+| Ki blast (uses Ki) | E | RT |
 | Light attack (3-hit combo) | Left click | X |
 | Heavy attack | Right click | Y |
 | Lock on to an enemy | Tab | LB |
@@ -39,20 +46,27 @@ You can change any of these in Godot under **Project > Project Settings > Input 
 
 ## What's in this prototype
 
-- **An open valley to explore**: rolling hills, two lakes with shore foam, forests, a ring of old
-  stone pillars where you start, a tall hill, and mountains around the edge.
+- **An open valley to explore**: rolling hills, lakes with shore foam, forests, heaps of dumped
+  scrap, your smoking crashed ship where you start, a tall hill, and mountains around the edge.
 - **Toon look**: cel-shaded lighting with a cool blue shadow tone, ink outlines, swaying grass,
-  drifting cartoon clouds and a soft haze on distant hills.
+  drifting cartoon clouds, a giant ringed planet and a moon in the sky, and soft haze in the distance.
+- **The hero**: tall, long black middle-parted hair, dark baggy clothes, and a katana (placeholder shapes).
 - **Basic moves**: run, sprint, jump, dodge roll (or a backstep / side hop when locked on).
 - **Combat**:
   - 3-hit light combo, a slow heavy attack that breaks through tough enemies' guard.
   - Lock-on keeps the camera on your target and makes you strafe around it.
   - Enemies glow orange before they strike. **Dodge right as they lunge** for a *perfect dodge*:
     the world slows down for a few seconds (Focus Time) and your hits do 50% more damage.
-  - Small enemies stagger from any hit; the big brute only staggers from heavy hits.
-- **Items unlock powers**: look for the tall **beams of light**.
-  - **Gale Feather** (on top of the tall hill): unlocks **Glide**. Press Jump again in midair.
-  - **Ember Core** (guarded by the Stonehide Brute): unlocks **Ground Slam**. Press Heavy Attack in midair.
+  - **Ki blast**: a ranged shot that uses the Ki meter (it refills over time). Aims at your
+    locked-on target, or the droid you're facing.
+  - Two droid types: the small **Scrap Crawler** staggers from any hit; the big **Junker Mk-II**
+    only staggers from heavy hits.
+- **Relics unlock powers**: look for the tall **beams of light**.
+  - **Salvaged Glider Wing** (on top of the tall hill): unlocks **Glide**. Press Jump again in midair.
+  - **Blade Sigil** (guarded by the Junker): unlocks **Ki Blade**. Your katana is charged with Ki
+    for +50% damage, and heavy attacks and combo finishers send out a Ki wave.
+  - **Burst Sigil** (by the south lake): unlocks **Ki Burst**. Ki blasts explode for splash damage,
+    and Heavy Attack in midair slams down with a Ki shockwave.
 - Health, stamina (run out and you must wait for it to refill), respawning enemies, and you get
   sent back to dry land if you fall into deep water.
 
@@ -60,11 +74,12 @@ You can change any of these in Godot under **Project > Project Settings > Input 
 
 | What | File |
 |---|---|
-| Hero movement, combat, camera | `scripts/player/player.gd` |
-| Enemy behavior and the two enemy types | `scripts/enemies/enemy.gd` |
+| Hero movement, combat, Ki, camera | `scripts/player/player.gd` |
+| Ki blast projectile | `scripts/player/ki_blast.gd` |
+| Droid behavior and the two droid types | `scripts/enemies/enemy.gd` |
 | List of powers that items unlock | `scripts/game_state.gd` (`ABILITIES`) |
 | Where the hero, enemies and items are placed; sky and sun | `scripts/main.gd` |
-| The map (hills, lakes, trees, grass) | `scripts/world/terrain.gd` |
+| The map (hills, lakes, trees, grass, scrap, crashed ship) | `scripts/world/terrain.gd` |
 | The toon look | `shaders/` (`toon`, `terrain_toon`, `sky`, `water`, `grass`) |
 | On-screen info | `scripts/ui/hud.gd` |
 
@@ -81,7 +96,8 @@ Use `Toon.material(color)` (in `scripts/world/toon.gd`) to give a model the same
 
 ## Next steps (ideas)
 
-- Climbing, swimming and more items/powers
-- Story, setting and hero design
+- The first droid boss, and ship parts to collect
+- More Ki forms and upgrades, more weapons
+- Climbing and swimming
 - Real character models and animations
 - Sound and music

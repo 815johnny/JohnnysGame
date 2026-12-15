@@ -13,16 +13,22 @@ signal focus_ended
 ## GameState.has_ability("your_id") in the player script.
 const ABILITIES := {
 	"glide": {
-		"item": "Gale Feather",
+		"item": "Salvaged Glider Wing",
 		"move": "Glide",
 		"how": "Press Jump again while in the air to glide. Uses stamina.",
-		"color": Color(0.55, 0.95, 0.85),
+		"color": Color(0.80, 0.85, 0.90),
 	},
-	"ground_slam": {
-		"item": "Ember Core",
-		"move": "Ground Slam",
-		"how": "Press Heavy Attack while in the air to slam down and hit everything around you.",
-		"color": Color(1.0, 0.55, 0.25),
+	"ki_blade": {
+		"item": "Blade Sigil",
+		"move": "Ki Blade",
+		"how": "Your katana is charged with Ki: +50% damage, and heavy attacks and combo finishers send out a Ki wave.",
+		"color": Color(0.45, 0.90, 1.0),
+	},
+	"ki_burst": {
+		"item": "Burst Sigil",
+		"move": "Ki Burst",
+		"how": "Ki blasts now explode and hit everything nearby. Press Heavy Attack in midair to slam down with a Ki shockwave.",
+		"color": Color(0.70, 0.55, 1.0),
 	},
 }
 

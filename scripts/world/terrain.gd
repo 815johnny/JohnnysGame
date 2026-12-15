@@ -1,7 +1,8 @@
 class_name Terrain
 extends Node3D
-## Builds the open world: rolling hills, a lake, a tall lookout peak,
-## mountains around the edges, trees, rocks, grass and an old stone ring.
+## Builds the open world of the droid dump planet: rolling hills, lakes, a tall
+## lookout peak, mountains around the edges, trees, rocks, grass, heaps of
+## dumped scrap, and the hero's crashed ship.
 ##
 ## Everything is generated from numbers when the game starts, so you can
 ## change the look of the whole map by tweaking the settings below
@@ -57,7 +58,8 @@ func generate() -> void:
 
 	_build_ground()
 	_build_water()
-	_build_ruins()
+	_build_crash_site()
+	_build_scrap_heaps()
 	_scatter_trees_and_rocks()
 	_build_grass()
 
@@ -175,30 +177,112 @@ func _build_water() -> void:
 	add_child(mi)
 
 
-## A ring of old stone pillars around the starting meadow.
-func _build_ruins() -> void:
-	var ruins := StaticBody3D.new()
-	ruins.name = "StoneRing"
-	add_child(ruins)
-	var stone := Color(0.78, 0.74, 0.68)
-	var count := 8
-	for k in count:
-		var ang := TAU * k / count
-		var p := Vector3(cos(ang) * 11.0, 0.0, sin(ang) * 11.0)
-		var height := 4.5 if k % 3 != 1 else 2.2 # some pillars are broken
-		p.y = get_height(p.x, p.z) + height * 0.5 - 0.3
-		var pillar := Toon.shape(ruins, "box", Vector3(1.2, height, 1.2), stone, p, 0.04)
-		pillar.rotation.y = ang
-		var cap := Toon.shape(ruins, "box", Vector3(1.6, 0.4, 1.6), stone.darkened(0.1),
-				p + Vector3(0, height * 0.5 + 0.2, 0), 0.04)
-		cap.rotation.y = ang
+## The hero's wrecked ship, nose-first in the meadow where the game starts.
+func _build_crash_site() -> void:
+	var ship := StaticBody3D.new()
+	ship.name = "CrashedShip"
+	add_child(ship)
+	var base := ground_point(-7.0, -2.0)
+	ship.position = base
+	ship.rotation = Vector3(0.0, 0.5, -0.22) # tilted, nose dug into the ground
+
+	var hull := Color(0.86, 0.87, 0.90)
+	var trim := Color(0.95, 0.50, 0.20)
+	var dark := Color(0.22, 0.23, 0.28)
+	var body := Toon.shape(ship, "capsule", Vector3(3.0, 12.0, 0), hull, Vector3(0, 1.4, 0), 0.05)
+	body.rotation.z = PI * 0.5
+	Toon.shape(ship, "box", Vector3(9.0, 0.25, 3.2), trim, Vector3(-0.6, 1.4, 0), 0.04).rotation.z = 0.02
+	var cockpit := Toon.shape(ship, "sphere", Vector3(1.8, 1.2, 0), Color(0.40, 0.80, 0.95), Vector3(-4.2, 2.4, 0), 0.04)
+	cockpit.scale = Vector3(1.6, 1.0, 1.0)
+	# One wing intact, one snapped off and lying nearby
+	var wing := Toon.shape(ship, "box", Vector3(3.5, 0.25, 6.0), hull, Vector3(1.2, 1.0, -3.6), 0.05)
+	wing.rotation.y = 0.35
+	var broken := Toon.shape(self, "box", Vector3(3.2, 0.25, 4.5), hull.darkened(0.1),
+			ground_point(-2.0, 7.0, 0.6), 0.05)
+	broken.rotation = Vector3(0.4, 1.2, 0.25)
+	# Engines with a faint glow
+	for z in [-0.8, 0.8]:
+		var eng := Toon.shape(ship, "cylinder", Vector3(1.0, 1.8, 1.2), dark, Vector3(6.4, 1.4, z), 0.04)
+		eng.rotation.z = PI * 0.5
+		var glow := Toon.shape(ship, "cylinder", Vector3(0.8, 0.1, 0.8), Color(1.0, 0.6, 0.3), Vector3(7.35, 1.4, z), 0.0)
+		glow.rotation.z = PI * 0.5
+		(glow.material_override as ShaderMaterial).set_shader_parameter("glow_color", Color(1.0, 0.45, 0.15))
+
+	# Smoke rising from the engines
+	var smoke := CPUParticles3D.new()
+	smoke.position = Vector3(6.8, 2.4, 0)
+	smoke.amount = 16
+	smoke.lifetime = 5.0
+	var puff := SphereMesh.new()
+	puff.radius = 0.6
+	puff.height = 1.2
+	puff.radial_segments = 8
+	puff.rings = 4
+	smoke.mesh = puff
+	smoke.material_override = Toon.material(Color(0.82, 0.82, 0.86), 0.0)
+	smoke.direction = Vector3.UP
+	smoke.spread = 12.0
+	smoke.gravity = Vector3(0.4, 0.6, 0.0)
+	smoke.initial_velocity_min = 1.0
+	smoke.initial_velocity_max = 1.8
+	smoke.scale_amount_min = 0.6
+	smoke.scale_amount_max = 1.4
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.3))
+	curve.add_point(Vector2(0.3, 1.0))
+	curve.add_point(Vector2(1, 0.0))
+	smoke.scale_amount_curve = curve
+	ship.add_child(smoke)
+
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(14.0, 3.0, 3.0)
+	cs.shape = box
+	cs.position = Vector3(0.5, 1.4, 0)
+	ship.add_child(cs)
+	var wcs := CollisionShape3D.new()
+	var wbox := BoxShape3D.new()
+	wbox.size = Vector3(3.5, 0.4, 6.0)
+	wcs.shape = wbox
+	wcs.position = wing.position
+	wcs.rotation = wing.rotation
+	ship.add_child(wcs)
+
+
+## Piles of dumped junk: crates, pipes, tires and droid parts.
+func _build_scrap_heaps() -> void:
+	var heaps := StaticBody3D.new()
+	heaps.name = "ScrapHeaps"
+	add_child(heaps)
+	var colors := [Color(0.62, 0.42, 0.30), Color(0.50, 0.52, 0.58), Color(0.35, 0.36, 0.42),
+			Color(0.75, 0.60, 0.35), Color(0.45, 0.55, 0.50)]
+	var placed := 0
+	var tries := 0
+	while placed < 45 and tries < 600:
+		tries += 1
+		var x := _rng.randf_range(-_half * 0.8, _half * 0.8)
+		var z := _rng.randf_range(-_half * 0.8, _half * 0.8)
+		var h := get_height(x, z)
+		if h < water_level + 1.0 or get_normal(x, z).y < 0.85 or Vector2(x, z).length() < 22.0:
+			continue
+		var center := Vector3(x, h, z)
+		var size_mult := _rng.randf_range(0.7, 1.8)
+		for k in _rng.randi_range(4, 8):
+			var off := Vector3(_rng.randf_range(-1.6, 1.6), 0, _rng.randf_range(-1.6, 1.6)) * size_mult
+			var pos := center + off
+			pos.y = get_height(pos.x, pos.z) + _rng.randf_range(0.0, 0.8) * size_mult
+			var col: Color = colors[_rng.randi() % colors.size()]
+			var dims := Vector3(_rng.randf_range(0.6, 1.8), _rng.randf_range(0.4, 1.4), _rng.randf_range(0.6, 1.8)) * size_mult
+			var kinds := ["box", "box", "cylinder", "sphere"]
+			var piece := Toon.shape(heaps, kinds[_rng.randi() % kinds.size()], dims, col, pos, 0.04)
+			piece.rotation = Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf() * TAU, _rng.randf_range(-0.6, 0.6))
 		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(1.4, height + 0.4, 1.4)
-		cs.shape = box
-		cs.position = p + Vector3(0, 0.2, 0)
-		cs.rotation.y = ang
-		ruins.add_child(cs)
+		var sph := SphereShape3D.new()
+		sph.radius = 1.6 * size_mult
+		cs.shape = sph
+		cs.position = center
+		heaps.add_child(cs)
+		placed += 1
 
 
 func _scatter_trees_and_rocks() -> void:

@@ -5,6 +5,7 @@ extends CanvasLayer
 var _health_bar: ProgressBar
 var _stamina_bar: ProgressBar
 var _stamina_fill: StyleBoxFlat
+var _ki_bar: ProgressBar
 var _moves_label: Label
 var _toast: Label
 var _banner: PanelContainer
@@ -37,6 +38,8 @@ func _ready() -> void:
 	_stamina_bar = _make_bar(Color(0.55, 0.88, 0.45), 240)
 	_stamina_fill = _stamina_bar.get_theme_stylebox("fill")
 	bars.add_child(_labeled("Stamina", _stamina_bar))
+	_ki_bar = _make_bar(Color(0.45, 0.9, 1.0), 240)
+	bars.add_child(_labeled("Ki", _ki_bar))
 	_moves_label = _make_label(16)
 	_moves_label.modulate = Color(1, 1, 1, 0.9)
 	bars.add_child(_moves_label)
@@ -85,6 +88,7 @@ Shift / RB – Sprint
 Space / A – Jump
 Q / B – Dodge (dodge right as
     an enemy strikes = Focus Time)
+E / RT – Ki blast
 Left click / X – Light attack (combo x3)
 Right click / Y – Heavy attack
 Tab / LB – Lock on
@@ -99,6 +103,7 @@ Esc – Free the mouse"""
 func connect_player(p: Player) -> void:
 	p.health_changed.connect(_on_health)
 	p.stamina_changed.connect(_on_stamina)
+	p.ki_changed.connect(_on_ki)
 	p.notify.connect(show_toast)
 
 
@@ -134,6 +139,11 @@ func _on_health(current: float, maximum: float) -> void:
 	_health_bar.value = current
 
 
+func _on_ki(current: float, maximum: float) -> void:
+	_ki_bar.max_value = maximum
+	_ki_bar.value = current
+
+
 func _on_stamina(current: float, maximum: float, exhausted: bool) -> void:
 	_stamina_bar.max_value = maximum
 	_stamina_bar.value = current
@@ -147,13 +157,13 @@ func _on_ability_unlocked(id: String) -> void:
 
 
 func _refresh_moves() -> void:
-	var lines := ["Moves: Run, Jump, Dodge, Light & Heavy Attack"]
+	var lines := ["Moves: Run, Jump, Dodge, Katana Light & Heavy, Ki Blast"]
 	for id in GameState.ABILITIES:
 		var info: Dictionary = GameState.ABILITIES[id]
 		if GameState.has_ability(id):
 			lines.append("  + %s" % info["move"])
 		else:
-			lines.append("  ? ??? (find the %s)" % "glowing item")
+			lines.append("  ? ??? (find a beam of light)")
 	_moves_label.text = "\n".join(lines)
 
 

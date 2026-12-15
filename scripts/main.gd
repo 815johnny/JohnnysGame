@@ -12,22 +12,23 @@ const SKY_SHADER := preload("res://shaders/sky.gdshader")
 
 const PLAYER_START := Vector2(0, 5)
 
-## [kind, x, z]
+## [kind, x, z]  ("crawler" = small droid, "junker" = big droid)
 const ENEMIES := [
-	["grub", 26, -8],
-	["grub", 30, -14],
-	["grub", 22, -16],
-	["grub", -8, -46],
-	["grub", -14, -52],
-	["brute", 40, 40],
+	["crawler", 26, -8],
+	["crawler", 30, -14],
+	["crawler", 22, -16],
+	["crawler", -8, -46],
+	["crawler", -14, -52],
+	["junker", 40, 40],
 ]
 
 ## [ability id, x, z]
-## The Gale Feather sits on top of the tall hill: climb up, grab it, glide down.
-## The Ember Core is guarded by the brute.
+## The glider wing sits on top of the tall hill: climb up, grab it, glide down.
+## The Blade Sigil is guarded by the Junker droid. The Burst Sigil is by the south lake.
 const PICKUPS := [
 	["glide", 55, -55],
-	["ground_slam", 46, 47],
+	["ki_blade", 46, 47],
+	["ki_burst", -8, -42],
 ]
 
 @onready var terrain: Terrain = $Terrain
@@ -55,8 +56,8 @@ func _ready() -> void:
 		pickup.position = terrain.ground_point(p[1], p[2])
 		add_child(pickup)
 
-	hud.show_banner("Welcome, wanderer",
-			"Explore the valley. Look for beams of light: they mark items that teach you new moves.",
+	hud.show_banner("Year 10333. Crash site.",
+			"Your ship is wrecked on the droid dump world. Explore, survive, and look for beams of light: they mark relics that awaken new Ki powers.",
 			Color(1.0, 0.92, 0.7))
 
 

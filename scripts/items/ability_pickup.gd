@@ -29,8 +29,8 @@ func _ready() -> void:
 	_visual.position.y = 1.1
 	add_child(_visual)
 	if ability_id == "glide":
-		var f := Toon.shape(_visual, "prism", Vector3(0.35, 0.9, 0.1), color, Vector3.ZERO, 0.02)
-		f.rotation.z = 0.5
+		var f := Toon.shape(_visual, "prism", Vector3(0.9, 0.3, 0.5), color, Vector3.ZERO, 0.02)
+		f.rotation.x = -0.4
 	else:
 		var gem := Toon.shape(_visual, "sphere", Vector3(0.55, 0.55, 0), color, Vector3.ZERO, 0.02)
 		var low := SphereMesh.new() # chunky, gem-like

@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## The hero: movement, camera, stamina, combat and lock-on.
+## The hero: movement, camera, stamina, Ki, combat and lock-on.
 ##
 ## The hero's look is a placeholder made of simple shapes, built in
 ## _build_placeholder_model(). To use a real model later, add it to the
@@ -9,6 +9,7 @@ extends CharacterBody3D
 
 signal health_changed(current: float, maximum: float)
 signal stamina_changed(current: float, maximum: float, exhausted: bool)
+signal ki_changed(current: float, maximum: float)
 signal lock_target_changed(target: Node3D)
 signal notify(text: String)
 signal died
@@ -33,6 +34,12 @@ enum State { MOVE, AIR, GLIDE, DODGE, ATTACK, SLAM, HURT, DEAD }
 @export var glide_cost := 9.0 ## per second
 @export var stamina_regen := 28.0 ## per second
 
+@export_group("Ki")
+@export var max_ki := 100.0
+@export var ki_regen := 12.0 ## per second
+@export var ki_blast_cost := 20.0
+@export var ki_blast_damage := 12.0
+
 @export_group("Camera")
 @export var mouse_sensitivity := 0.0025
 @export var stick_sensitivity := 2.8
@@ -54,6 +61,8 @@ const ATTACKS := {
 			"reach": 2.8, "arc": 220.0, "lunge": 3.0, "poise": 60.0,
 			"from": Vector3(0.3, 2.6, 0.0), "to": Vector3(0.0, -3.0, 0.0)},
 }
+const KI_BLADE_BONUS := 1.5
+const KI_COLOR := Color(0.45, 0.9, 1.0)
 const SLAM_DAMAGE := 35.0
 const SLAM_RADIUS := 4.5
 const PERFECT_DODGE_WINDOW := 0.3
@@ -64,6 +73,7 @@ const WEAPON_IDLE := Vector3(-1.1, 0.5, 0.0)
 var state: State = State.MOVE
 var health := 100.0
 var stamina := 100.0
+var ki := 100.0
 var exhausted := false
 var spawn_point := Vector3.ZERO
 var lock_target: Node3D = null
@@ -92,6 +102,7 @@ var _queued_light := false
 var _shake := 0.0
 var _last_safe := Vector3.ZERO
 var _weapon_tween: Tween
+var _blade: MeshInstance3D
 
 
 func _ready() -> void:
@@ -102,6 +113,7 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(48.0)
 	health = max_health
 	stamina = max_stamina
+	ki = max_ki
 	spawn_point = global_position
 	_last_safe = global_position
 
@@ -169,6 +181,7 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 	_update_stamina(delta)
+	_update_ki(delta)
 	_check_hazards()
 
 
@@ -249,6 +262,8 @@ func _state_move(delta: float) -> void:
 		_start_attack("light_1")
 	elif Input.is_action_just_pressed("attack_heavy"):
 		_start_attack("heavy")
+	elif Input.is_action_just_pressed("ki_blast"):
+		_fire_ki_blast()
 
 
 func _state_air(delta: float) -> void:
@@ -265,7 +280,9 @@ func _state_air(delta: float) -> void:
 			and not exhausted and velocity.y < 2.0:
 		_set_state(State.GLIDE)
 		_glider.visible = true
-	elif Input.is_action_just_pressed("attack_heavy") and GameState.has_ability("ground_slam"):
+	elif Input.is_action_just_pressed("ki_blast"):
+		_fire_ki_blast()
+	elif Input.is_action_just_pressed("attack_heavy") and GameState.has_ability("ki_burst"):
 		_set_state(State.SLAM)
 		velocity = Vector3(0.0, 4.0, 0.0)
 	elif Input.is_action_just_pressed("attack_light"):
@@ -372,6 +389,11 @@ func _state_attack(delta: float) -> void:
 		_reset_weapon()
 		_start_dodge()
 		return
+	if in_recovery and Input.is_action_just_pressed("ki_blast"):
+		_reset_weapon()
+		_set_state(State.MOVE if is_on_floor() else State.AIR)
+		_fire_ki_blast()
+		return
 	if in_recovery and _queued_light and _attack_name.begins_with("light"):
 		_combo = (_combo + 1) % 3
 		_start_attack("light_%d" % (_combo + 1))
@@ -389,6 +411,10 @@ func _deal_damage(a: Dictionary) -> void:
 	var hit_any := false
 	var fwd := _forward()
 	var bonus := FOCUS_DAMAGE_BONUS if GameState.is_focus_active() else 1.0
+	if GameState.has_ability("ki_blade"):
+		bonus *= KI_BLADE_BONUS
+		if _attack_name == "heavy" or _attack_name == "light_3":
+			_spawn_ki(_forward(), ki_blast_damage * 1.5, 0.5, true) # free Ki wave
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not e.is_alive():
 			continue
@@ -438,7 +464,7 @@ func _slam_impact() -> void:
 	ring.mesh = torus
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.7, 0.35, 0.9)
+	mat.albedo_color = Color(KI_COLOR, 0.9)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring.material_override = mat
 	get_parent().add_child(ring)
@@ -505,6 +531,7 @@ func _respawn() -> void:
 	velocity = Vector3.ZERO
 	health = max_health
 	stamina = max_stamina
+	ki = max_ki
 	exhausted = false
 	_rig.rotation = Vector3.ZERO
 	_emit_bars()
@@ -548,6 +575,54 @@ func _update_stamina(delta: float) -> void:
 func _emit_bars() -> void:
 	health_changed.emit(health, max_health)
 	stamina_changed.emit(stamina, max_stamina, exhausted)
+	ki_changed.emit(ki, max_ki)
+
+
+# ---------------------------------------------------------------- Ki
+
+func _update_ki(delta: float) -> void:
+	if ki < max_ki:
+		ki = minf(max_ki, ki + ki_regen * delta)
+		ki_changed.emit(ki, max_ki)
+
+
+func _fire_ki_blast() -> void:
+	if ki < ki_blast_cost:
+		notify.emit("Not enough Ki")
+		return
+	ki -= ki_blast_cost
+	ki_changed.emit(ki, max_ki)
+	var dir: Vector3
+	if lock_target:
+		dir = (lock_target.global_position + Vector3.UP * lock_target.lock_height * 0.5
+				- (global_position + Vector3.UP * 1.2)).normalized()
+	else:
+		var soft := _nearest_enemy(18.0, 25.0)
+		if soft:
+			dir = (soft.global_position + Vector3.UP * soft.lock_height * 0.5
+					- (global_position + Vector3.UP * 1.2)).normalized()
+		else:
+			dir = -_camera.global_basis.z
+			dir.y = clampf(dir.y + 0.1, -0.3, 0.3)
+			dir = dir.normalized()
+	_face(Vector3(dir.x, 0, dir.z), 1.0, 100.0)
+	_spawn_ki(dir, ki_blast_damage, 0.35, false)
+
+
+func _spawn_ki(dir: Vector3, damage: float, blast_size: float, pierce: bool) -> void:
+	var b := KiBlast.new()
+	b.direction = dir
+	b.damage = damage * (FOCUS_DAMAGE_BONUS if GameState.is_focus_active() else 1.0)
+	b.size = blast_size
+	b.pierce = pierce
+	b.color = KI_COLOR
+	if pierce:
+		b.speed = 24.0
+		b.life = 0.5
+	if GameState.has_ability("ki_burst") and not pierce:
+		b.splash_radius = 3.5
+	get_parent().add_child(b)
+	b.global_position = global_position + Vector3.UP * 1.2 + dir * 0.8
 
 
 # ---------------------------------------------------------------- lock-on
@@ -648,45 +723,61 @@ func _reset_weapon() -> void:
 
 
 func _build_placeholder_model() -> void:
+	# Placeholder hero: tall, long black middle-parted hair, dark baggy clothes, katana.
 	_model = Node3D.new()
 	_model.name = "Model"
 	add_child(_model)
 	# The rig pivots around the hero's middle so rolls look right.
 	var pivot := Node3D.new()
 	pivot.name = "RollPivot"
-	pivot.position.y = 0.9
+	pivot.position.y = 0.95
 	_model.add_child(pivot)
 	_rig = pivot
 
-	var cloak := Color(0.20, 0.52, 0.62)
-	var skin := Color(0.96, 0.82, 0.68)
-	var scarf := Color(0.95, 0.55, 0.20)
-	var dark := Color(0.22, 0.20, 0.26)
-	Toon.shape(_rig, "capsule", Vector3(0.24, 0.7, 0), dark, Vector3(-0.16, -0.55, 0))
-	Toon.shape(_rig, "capsule", Vector3(0.24, 0.7, 0), dark, Vector3(0.16, -0.55, 0))
-	Toon.shape(_rig, "cylinder", Vector3(0.62, 0.95, 0.9), cloak, Vector3(0, -0.05, 0))
-	Toon.shape(_rig, "sphere", Vector3(0.62, 0.62, 0), skin, Vector3(0, 0.7, 0))
-	var hood := Toon.shape(_rig, "sphere", Vector3(0.72, 0.7, 0), cloak.darkened(0.15), Vector3(0, 0.76, 0.1))
-	hood.scale = Vector3(1.0, 1.0, 0.9)
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.2
-	torus.outer_radius = 0.36
-	var ring := MeshInstance3D.new()
-	ring.mesh = torus
-	ring.material_override = Toon.material(scarf, 0.02)
-	ring.position = Vector3(0, 0.42, 0)
-	_rig.add_child(ring)
-	Toon.shape(_rig, "box", Vector3(0.18, 0.5, 0.06), scarf, Vector3(0.12, 0.2, 0.33), 0.02).rotation.x = 0.3
-	Toon.shape(_rig, "sphere", Vector3(0.08, 0.12, 0), dark, Vector3(-0.11, 0.72, -0.28), 0.0)
-	Toon.shape(_rig, "sphere", Vector3(0.08, 0.12, 0), dark, Vector3(0.11, 0.72, -0.28), 0.0)
+	var top := Color(0.17, 0.17, 0.21)
+	var pants := Color(0.11, 0.11, 0.14)
+	var skin := Color(0.96, 0.84, 0.74)
+	var hair := Color(0.06, 0.06, 0.08)
+	var accent := Color(0.30, 0.75, 0.90) # Ki-blue clan cloth
+	# Wide, baggy pants
+	Toon.shape(_rig, "cylinder", Vector3(0.32, 0.85, 0.42), pants, Vector3(-0.14, -0.5, 0))
+	Toon.shape(_rig, "cylinder", Vector3(0.32, 0.85, 0.42), pants, Vector3(0.14, -0.5, 0))
+	Toon.shape(_rig, "box", Vector3(0.2, 0.1, 0.3), Color(0.08, 0.08, 0.1), Vector3(-0.14, -0.9, -0.04), 0.02)
+	Toon.shape(_rig, "box", Vector3(0.2, 0.1, 0.3), Color(0.08, 0.08, 0.1), Vector3(0.14, -0.9, -0.04), 0.02)
+	# Loose, oversized top and sleeves
+	Toon.shape(_rig, "cylinder", Vector3(0.66, 0.78, 0.58), top, Vector3(0, 0.22, 0))
+	Toon.shape(_rig, "cylinder", Vector3(0.66, 0.06, 0.66), accent, Vector3(0, -0.12, 0), 0.015) # belt sash
+	var sl := Toon.shape(_rig, "cylinder", Vector3(0.22, 0.62, 0.3), top, Vector3(-0.42, 0.2, 0))
+	sl.rotation.z = -0.15
+	var sr := Toon.shape(_rig, "cylinder", Vector3(0.22, 0.62, 0.3), top, Vector3(0.42, 0.2, 0))
+	sr.rotation.z = 0.15
+	Toon.shape(_rig, "sphere", Vector3(0.14, 0.14, 0), skin, Vector3(-0.46, -0.13, 0), 0.015)
+	Toon.shape(_rig, "sphere", Vector3(0.14, 0.14, 0), skin, Vector3(0.46, -0.13, 0), 0.015)
+	# Head and neck
+	Toon.shape(_rig, "cylinder", Vector3(0.16, 0.14, 0.16), skin, Vector3(0, 0.66, 0), 0.0)
+	Toon.shape(_rig, "sphere", Vector3(0.42, 0.5, 0), skin, Vector3(0, 0.92, 0))
+	# Long black hair, parted in the middle, falling past the ears
+	var cap_l := Toon.shape(_rig, "sphere", Vector3(0.3, 0.34, 0), hair, Vector3(-0.09, 1.04, 0.04), 0.02)
+	cap_l.scale = Vector3(1.0, 1.0, 1.5)
+	var cap_r := Toon.shape(_rig, "sphere", Vector3(0.3, 0.34, 0), hair, Vector3(0.09, 1.04, 0.04), 0.02)
+	cap_r.scale = Vector3(1.0, 1.0, 1.5)
+	Toon.shape(_rig, "box", Vector3(0.08, 0.42, 0.3), hair, Vector3(-0.2, 0.84, 0.02), 0.02).rotation.z = -0.1
+	Toon.shape(_rig, "box", Vector3(0.08, 0.42, 0.3), hair, Vector3(0.2, 0.84, 0.02), 0.02).rotation.z = 0.1
+	Toon.shape(_rig, "box", Vector3(0.4, 0.45, 0.08), hair, Vector3(0, 0.82, 0.2), 0.02)
+	# Eyes (relaxed, half-closed look)
+	Toon.shape(_rig, "box", Vector3(0.08, 0.025, 0.02), hair, Vector3(-0.08, 0.93, -0.21), 0.0)
+	Toon.shape(_rig, "box", Vector3(0.08, 0.025, 0.02), hair, Vector3(0.08, 0.93, -0.21), 0.0)
 
+	# Katana: long, thin, wrapped dark handle and a round guard.
 	_weapon = Node3D.new()
 	_weapon.name = "WeaponPivot"
-	_weapon.position = Vector3(0.42, 0.2, -0.1)
+	_weapon.position = Vector3(0.46, -0.13, -0.05)
 	_rig.add_child(_weapon)
-	Toon.shape(_weapon, "box", Vector3(0.1, 0.1, 0.3), Color(0.45, 0.30, 0.20), Vector3(0, 0, -0.1), 0.015)
-	Toon.shape(_weapon, "box", Vector3(0.36, 0.08, 0.08), Color(0.85, 0.70, 0.30), Vector3(0, 0, -0.27), 0.015)
-	Toon.shape(_weapon, "box", Vector3(0.12, 0.04, 1.1), Color(0.88, 0.92, 0.96), Vector3(0, 0, -0.85), 0.015)
+	Toon.shape(_weapon, "box", Vector3(0.06, 0.07, 0.36), Color(0.12, 0.10, 0.12), Vector3(0, 0, 0.02), 0.012)
+	var guard := Toon.shape(_weapon, "cylinder", Vector3(0.2, 0.03, 0.2), Color(0.75, 0.62, 0.30), Vector3(0, 0, -0.17), 0.01)
+	guard.rotation.x = PI * 0.5
+	_blade = Toon.shape(_weapon, "box", Vector3(0.025, 0.07, 1.15), Color(0.86, 0.90, 0.95), Vector3(0, 0.01, -0.76), 0.012)
+	Toon.shape(_weapon, "prism", Vector3(0.07, 0.12, 0.025), Color(0.86, 0.90, 0.95), Vector3(0, 0.01, -1.38), 0.012).rotation = Vector3(-PI * 0.5, 0, PI * 0.5)
 
 
 func _build_glider() -> void:
@@ -695,7 +786,7 @@ func _build_glider() -> void:
 	_glider.position = Vector3(0, 2.3, 0)
 	_glider.visible = false
 	_model.add_child(_glider)
-	var wing := Toon.shape(_glider, "prism", Vector3(2.6, 0.5, 1.2), Color(0.55, 0.95, 0.85), Vector3.ZERO, 0.03)
+	var wing := Toon.shape(_glider, "prism", Vector3(2.6, 0.5, 1.2), Color(0.72, 0.76, 0.80), Vector3.ZERO, 0.03)
 	wing.rotation.x = -PI * 0.5
 	wing.scale = Vector3(1.0, 1.0, 0.15)
 	Toon.shape(_glider, "cylinder", Vector3(0.05, 1.0, 0.05), Color(0.5, 0.35, 0.25), Vector3(0, -0.5, 0), 0.0)
@@ -742,6 +833,9 @@ func _build_lock_marker() -> void:
 	add_child(_lock_marker)
 
 
-func _on_ability_unlocked(_id: String) -> void:
+func _on_ability_unlocked(id: String) -> void:
+	if id == "ki_blade" and _blade:
+		var mat: ShaderMaterial = _blade.material_override
+		mat.set_shader_parameter("glow_color", KI_COLOR * 0.8)
 	Toon.set_flash(_model, 0.7, Color(1.0, 0.95, 0.6))
 	get_tree().create_timer(0.3).timeout.connect(func(): Toon.set_flash(_model, 0.0))
