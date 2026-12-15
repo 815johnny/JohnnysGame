@@ -13,7 +13,13 @@ released under **CC0** (public domain). No attribution is required, but thank yo
 
 ## Hero body and animations
 
-The hero's body (`assets/characters/hero.glb`) was made with the open-source
+The hero (`assets/characters/hero_samurai.glb`) is Jonathan's own character design: long blonde
+hair, black samurai armor over baggy black pants, and swords at the hip. A concept image was drawn
+with FLUX.1 [schnell] (Black Forest Labs, Apache 2.0) and turned into a textured 3D model with
+TRELLIS (Microsoft, MIT), both run on Hugging Face Spaces. The skeleton and skin weights were made
+for this game in Blender.
+
+The older fallback body (`assets/characters/hero.glb`) was made with the open-source
 [VRM Avatar Maker](https://github.com/ffunch/vrm-avatar-maker) from CC0 MakeHuman community assets:
 base body and eyebrows (MakeHuman team), viking tunic (Rehman Polanski), cargo trousers
 (Cortu Johnstone), ankle boots (MRT) and a short cropped base hair (MakeHuman team).

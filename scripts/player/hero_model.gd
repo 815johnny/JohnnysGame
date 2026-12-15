@@ -1,8 +1,10 @@
 class_name HeroModel
 extends Node3D
-## The hero's real 3D body: a realistic rigged human (made from CC0 MakeHuman
-## parts), moved by motion-captured animations (Quaternius Universal Animation
-## Library, CC0), with a katana held in the right hand.
+## The hero's real 3D body: Jonathan's own design (long blonde hair, black
+## samurai armor, baggy black pants, swords at the hip), generated as a
+## textured 3D model with TRELLIS and rigged for this game. It is moved by
+## motion-captured animations (Quaternius Universal Animation Library, CC0),
+## with a katana held in the right hand.
 ##
 ## Both files are imported with Godot's humanoid retargeting (see the bone maps
 ## next to them), so any animation made for one humanoid plays on the other.
@@ -10,9 +12,12 @@ extends Node3D
 ## To swap in another rigged human later, give it a bone map the same way and
 ## change MODEL_PATH.
 
-const MODEL_PATH := "res://assets/characters/hero.glb"
+const MODEL_PATH := "res://assets/characters/hero_samurai.glb"
+## The older MakeHuman body, kept as a fallback. It has a face rig, separate
+## hair and clothes, so it gets the spiky hair, scar and armor pieces.
+const MAKEHUMAN_PATH := "res://assets/characters/hero.glb"
 const ANIMATIONS_PATH := "res://assets/characters/ual_mannequin.glb"
-const HEIGHT_SCALE := 1.05 ## about 6 ft tall
+const HEIGHT_SCALE := 1.0 ## the model is already about 6 ft tall
 const HAND_BONE := "RightHand"
 const HEAD_BONE := "Head"
 ## Animations that should repeat while they play.
@@ -44,16 +49,21 @@ var blade: MeshInstance3D
 var current := ""
 var armor: SamuraiArmor
 var _clothes: Array[StandardMaterial3D] = []
+var _own_outfit := true ## his armor, hair and hip swords are part of the model
 
 
 ## Loads the model. Returns false when the model file is missing, so the
 ## player can fall back to the simple placeholder body.
 func setup() -> bool:
-	if not ResourceLoader.exists(MODEL_PATH) or not ResourceLoader.exists(ANIMATIONS_PATH):
+	var path := MODEL_PATH
+	if not ResourceLoader.exists(path):
+		path = MAKEHUMAN_PATH
+		_own_outfit = false
+	if not ResourceLoader.exists(path) or not ResourceLoader.exists(ANIMATIONS_PATH):
 		return false
-	var scene: Node3D = (load(MODEL_PATH) as PackedScene).instantiate()
+	var scene: Node3D = (load(path) as PackedScene).instantiate()
 	scene.rotation.y = PI # the file faces +Z; Godot's forward is -Z
-	scene.scale = Vector3.ONE * HEIGHT_SCALE
+	scene.scale = Vector3.ONE * (HEIGHT_SCALE if _own_outfit else 1.05)
 	add_child(scene)
 	skeleton = scene.get_node("%GeneralSkeleton")
 	# Borrow the animation library from the animations file.
@@ -69,8 +79,9 @@ func setup() -> bool:
 		if anim.has_animation(anim_name):
 			anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	_polish_materials(scene)
-	set_expression(SMIRK)
-	_add_hair_and_scar()
+	if not _own_outfit:
+		set_expression(SMIRK)
+		_add_hair_and_scar()
 	_add_katana()
 	play("Idle", 0.0)
 	return true
@@ -113,7 +124,16 @@ func _polish_materials(scene: Node) -> void:
 		var mat: StandardMaterial3D = src.duplicate()
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		var part := String(mesh.name)
-		if part == "body":
+		if _own_outfit:
+			# One textured mesh: skin, blonde hair, lacquered armor and cloth.
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED # thin hair strands show from both sides
+			mat.roughness = 0.62
+			mat.metallic = 0.0
+			mat.metallic_specular = 0.4
+			mat.rim_enabled = true
+			mat.rim = 0.15
+			mat.rim_tint = 0.6
+		elif part == "body":
 			mat.subsurf_scatter_enabled = true
 			mat.subsurf_scatter_skin_mode = true
 			mat.subsurf_scatter_strength = 0.35
@@ -142,6 +162,8 @@ func _polish_materials(scene: Node) -> void:
 ## Puts the Shadow Clan Armor on (or takes it off). His clothes underneath
 ## turn black to match.
 func wear_armor(on: bool) -> void:
+	if _own_outfit:
+		return # he already wears his black samurai armor; the item adds protection only
 	if on and armor == null:
 		armor = SamuraiArmor.build(skeleton)
 	if armor:

@@ -57,10 +57,10 @@ You can change any of these in Godot under **Project > Project Settings > Input 
   shadow), dusty haze, light shafts and ambient occlusion.
   On an older computer, turn off `volumetric_fog_enabled` in `scripts/main.gd` if it runs slowly,
   or lower `tree_count` / `grass_blades` on the Terrain node.
-- **The hero**: lean and athletic, layered dark tunic, belt, leggings and boots, black hair with
-  side-swept bangs and a small ponytail, and a katana held in both hands. He's built from simple
-  shapes with real joints and is animated in code: run cycle, idle breathing, sword stances and
-  swings, rolls, jumps, gliding, hit reactions and death.
+- **The hero**: Jonathan's own design, a muscular samurai with long flowing blonde hair, black
+  samurai armor over baggy black pants and swords at his hip, with a katana in hand. He is a
+  generated, textured 3D model rigged for the game and moved by motion-captured animations:
+  idle, walk, jog, sprint, sword attacks, rolls, jumps, hit reactions and death.
 - **Animated droids**: the six-legged Scrap Crawler scuttles with a tripod gait and snaps its
   mandibles; the Junker Mk-II stomps, raises its crusher arm overhead and smashes down. Both
   stagger, and collapse in a shower of sparks when destroyed.
@@ -106,7 +106,7 @@ open a scene, click a node, and edit the values in the **Inspector** panel on th
 
 ### Swapping in real models later
 
-The hero's body is `assets/characters/hero.glb` and his animations come from
+The hero's body is `assets/characters/hero_samurai.glb` (the older `hero.glb` is a fallback) and his animations come from
 `assets/characters/ual_mannequin.glb`. Both are imported with Godot's humanoid retargeting
 (the `*_bone_map.tres` files), so the animations fit any human model mapped the same way.
 `scripts/player/hero_model.gd` plays them; change `MODEL_PATH` there to use another model. The droids are made of simple shapes built in code (with joints, animated in code). To use a real model, open
