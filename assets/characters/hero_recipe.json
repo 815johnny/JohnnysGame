@@ -8,10 +8,21 @@
       "style": "faydaen_hair_1"
     },
     "body": {
-      "muscle": 0.8,
-      "weight": 0.45,
-      "age": 0.45
+      "muscle": 0.85,
+      "weight": 0.38,
+      "age": 0.55
     },
-    "eyebrows": "eyebrow002"
+    "eyebrows": "eyebrow002",
+    "eyebrowHeight": 0.5,
+    "face": {
+      "headWidth": -0.45,
+      "headLength": 0.2,
+      "cheekbones": 0.9,
+      "chinWidth": 0.7,
+      "chinProminent": 0.6,
+      "lips": -0.25,
+      "noseLength": 0.1,
+      "eyeSize": -0.15
+    }
   }
 }
