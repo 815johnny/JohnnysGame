@@ -19,6 +19,15 @@ const HEAD_BONE := "Head"
 const LOOPS := ["Idle", "Walk", "Jog_Fwd", "Sprint", "Jump", "Sword_Idle",
 		"Swim_Fwd", "Swim_Idle", "Crouch_Idle", "Spell_Simple_Idle"]
 
+## A determined look: brows set low, eyes narrowed a little, mouth pressed firm.
+const DETERMINED := {
+	"browDownLeft": 0.55, "browDownRight": 0.55,
+	"eyeSquintLeft": 0.3, "eyeSquintRight": 0.3,
+	"cheekSquintLeft": 0.1, "cheekSquintRight": 0.1,
+	"mouthPressLeft": 0.45, "mouthPressRight": 0.45,
+	"mouthFrownLeft": 0.12, "mouthFrownRight": 0.12,
+}
+
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var katana: Node3D
@@ -48,6 +57,8 @@ func setup() -> bool:
 	for anim_name in LOOPS:
 		if anim.has_animation(anim_name):
 			anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
+	_polish_materials(scene)
+	set_expression(DETERMINED)
 	_add_katana()
 	play("Idle", 0.0)
 	return true
@@ -70,6 +81,49 @@ func play(anim_name: String, blend: float = 0.15, speed: float = 1.0, from: floa
 func restart(anim_name: String, blend: float = 0.08, speed: float = 1.0, from: float = 0.0) -> void:
 	current = ""
 	play(anim_name, blend, speed, maxf(from, 0.001))
+
+
+## Sets the face's expression shapes (0 to 1 each). Shapes not listed go back to 0.
+func set_expression(shapes: Dictionary) -> void:
+	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_blend_shape_count():
+			mesh.set_blend_shape_value(i, shapes.get(String(mesh.mesh.get_blend_shape_name(i)), 0.0))
+
+
+## Lifelike shading: light glows softly through the skin (subsurface
+## scattering), a natural soft sheen on the face, wet-looking eyes, matte
+## cloth, and hair that renders from both sides.
+func _polish_materials(scene: Node) -> void:
+	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var src := mesh.mesh.surface_get_material(0) as StandardMaterial3D
+		if src == null:
+			continue
+		var mat: StandardMaterial3D = src.duplicate()
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var part := String(mesh.name)
+		if part == "body":
+			mat.subsurf_scatter_enabled = true
+			mat.subsurf_scatter_skin_mode = true
+			mat.subsurf_scatter_strength = 0.35
+			mat.roughness = 0.58
+			mat.albedo_color = Color(0.92, 0.82, 0.76) # warmer, less washed out in bright sun
+			mat.metallic_specular = 0.35
+		elif part == "eyes":
+			mat.roughness = 0.08
+			mat.albedo_color = Color(0.85, 0.85, 0.85)
+			mat.clearcoat_enabled = true
+			mat.clearcoat = 0.6
+		elif part.contains("hair"):
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mat.roughness = 0.72
+			mat.metallic_specular = 0.22
+			mat.albedo_color = Color(0.8, 0.8, 0.8)
+			mat.alpha_scissor_threshold = 0.4
+		elif part in ["eyelashes01", "eyebrow002", "teeth_front", "tongue01"]:
+			pass
+		else:
+			mat.roughness = 0.88 # clothes and boots
+		mesh.set_surface_override_material(0, mat)
 
 
 func _bone_attachment(bone: String) -> BoneAttachment3D:
