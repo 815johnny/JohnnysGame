@@ -1,0 +1,36 @@
+{
+  "made_with": "https://github.com/ffunch/vrm-avatar-maker (open web/editor, choose these items, Download as GLB)",
+  "note": "The spiky hair, scar and smirk are added in the game (spiky_hair.gd, hero_model.gd).",
+  "recipe": {
+    "top": "rehmanpolanski_viking_tunic",
+    "bottom": "cortu_cargo_pants",
+    "shoes": "toigo_ankle_boots_male",
+    "hair": {
+      "style": "short04",
+      "color": "#0d0b0a"
+    },
+    "eyes": "brownlight",
+    "body": {
+      "race": {
+        "african": 0,
+        "asian": 0.1,
+        "caucasian": 0.9
+      },
+      "muscle": 0.85,
+      "weight": 0.25,
+      "age": 0.5
+    },
+    "face": {
+      "headWidth": -0.3,
+      "headLength": -0.45,
+      "chinWidth": -0.7,
+      "chinProminent": 0.4,
+      "cheekbones": 0.9,
+      "noseLength": -0.1,
+      "lips": -0.25,
+      "eyeSize": -0.25
+    },
+    "eyebrows": "eyebrow012",
+    "eyebrowHeight": 0.4
+  }
+}
